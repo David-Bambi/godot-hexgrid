@@ -1,0 +1,115 @@
+class_name HexCoords
+extends RefCounted
+
+## Computations on axial hexagonal coordinates, stateless, with no grid and no visuals.
+##
+## A cell is a [Vector2i] [code](q, r)[/code]. The cube coordinate [code]s[/code] equals
+## [code]-q - r[/code] and is not stored.
+## [br][br]
+## Directions, counterclockwise:
+## [codeblock]
+## 0 : (+1,  0)    1 : (+1, -1)    2 : ( 0, -1)
+## 3 : (-1,  0)    4 : (-1, +1)    5 : ( 0, +1)
+## [/codeblock]
+##
+## @tutorial(Red Blob Games, Hexagonal Grids): https://www.redblobgames.com/grids/hexagons/
+
+## Layout of offset coordinates [code](col, row)[/code]: which rows or columns are shifted
+## by half a cell.
+## [br]- [code]ODD_R[/code]: pointy top, odd rows shifted right (Godot: Stacked).
+## [br]- [code]EVEN_R[/code]: pointy top, even rows shifted right (Godot: Stacked Offset).
+## [br]- [code]ODD_Q[/code]: flat top, odd columns shifted down (Godot: Stacked).
+## [br]- [code]EVEN_Q[/code]: flat top, even columns shifted down (Godot: Stacked Offset).
+enum OffsetLayout { ODD_R, EVEN_R, ODD_Q, EVEN_Q }
+
+# Direction vectors, in the order of the table in the class description.
+static var _directions: Array[Vector2i] = [
+	Vector2i(1, 0),
+	Vector2i(1, -1),
+	Vector2i(0, -1),
+	Vector2i(-1, 0),
+	Vector2i(-1, 1),
+	Vector2i(0, 1)
+]
+
+
+## Converts an axial cell to cube coordinates [code](q, r, -q - r)[/code].
+static func to_cube(axial_coord: Vector2i) -> Vector3i:
+	return Vector3i(axial_coord.x, axial_coord.y, -axial_coord.x - axial_coord.y)
+
+
+## Converts cube coordinates to an axial cell. Reports an error and returns
+## [code]Vector2i.ZERO[/code] if [code]q + r + s[/code] is not 0.
+static func from_cube(cube_coord: Vector3i) -> Vector2i:
+	if cube_coord.x + cube_coord.y + cube_coord.z == 0:
+		return Vector2i(cube_coord.x, cube_coord.y)
+
+	push_error("HexCoords.from_cube : q + r + s != 0.")
+	return Vector2i.ZERO
+
+
+## Returns the number of steps between two cells, ignoring obstacles:
+## [code](|Δq| + |Δr| + |Δq + Δr|) / 2[/code].
+static func distance(origin: Vector2i, destination: Vector2i) -> int:
+	var delta_q: int = destination.x - origin.x
+	var delta_r: int = destination.y - origin.y
+
+	return (absi(delta_q) + absi(delta_r) + absi(delta_q + delta_r)) / 2
+
+
+## Returns the vector of direction [param index]. The index wraps around: 6 gives 0, -1 gives 5.
+static func direction(index: int) -> Vector2i:
+	return _directions[wrapi(index, 0, 6)]
+
+
+## Returns the neighboring cell of [param coordinate] in direction [param index].
+static func neighbor(coordinate: Vector2i, index: int) -> Vector2i:
+	return coordinate + direction(index)
+
+
+## Returns the 6 neighboring cells of [param coordinate], in direction order.
+static func neighbors(coordinate: Vector2i) -> Array[Vector2i]:
+	return [
+		coordinate + direction(0),
+		coordinate + direction(1),
+		coordinate + direction(2),
+		coordinate + direction(3),
+		coordinate + direction(4),
+		coordinate + direction(5)
+	]
+
+
+## Converts an axial cell to offset coordinates [code](col, row)[/code] in [param layout].
+## Reports an error and returns [code]Vector2i.ZERO[/code] if [param layout] is not a value of
+## [enum OffsetLayout].
+static func to_offset(axial: Vector2i, layout: OffsetLayout) -> Vector2i:
+	match layout:
+		OffsetLayout.ODD_R:
+			return Vector2i(axial.x + (axial.y - (axial.y & 1)) / 2, axial.y)
+		OffsetLayout.EVEN_R:
+			return Vector2i(axial.x + (axial.y + (axial.y & 1)) / 2, axial.y)
+		OffsetLayout.ODD_Q:
+			return Vector2i(axial.x, axial.y + (axial.x - (axial.x & 1)) / 2)
+		OffsetLayout.EVEN_Q:
+			return Vector2i(axial.x, axial.y + (axial.x + (axial.x & 1)) / 2)
+		_:
+			push_error("HexCoords.to_offset : Offset layout %s invalid." % layout)
+			return Vector2i.ZERO
+
+
+## Converts offset coordinates [code](col, row)[/code] in [param layout] to an axial cell.
+## Reports an error and returns [code]Vector2i.ZERO[/code] if [param layout] is not a value of
+## [enum OffsetLayout].
+static func from_offset(offset: Vector2i, layout: OffsetLayout) -> Vector2i:
+	match layout:
+		OffsetLayout.ODD_R:
+			return Vector2i(offset.x - (offset.y - (offset.y & 1)) / 2, offset.y)
+		OffsetLayout.EVEN_R:
+			return Vector2i(offset.x - (offset.y + (offset.y & 1)) / 2, offset.y)
+		OffsetLayout.ODD_Q:
+			return Vector2i(offset.x, offset.y - (offset.x - (offset.x & 1)) / 2)
+		OffsetLayout.EVEN_Q:
+			return Vector2i(offset.x, offset.y - (offset.x + (offset.x & 1)) / 2)
+		_:
+			push_error("HexCoords.from_offset : Offset layout %s invalid." % layout)
+			return Vector2i.ZERO
