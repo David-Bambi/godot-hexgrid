@@ -113,3 +113,33 @@ static func from_offset(offset: Vector2i, layout: OffsetLayout) -> Vector2i:
 		_:
 			push_error("HexCoords.from_offset : Offset layout %s invalid." % layout)
 			return Vector2i.ZERO
+
+
+## Rounds fractional axial coordinates [code](q, r)[/code] to the nearest cell, using cube
+## rounding. Used to convert a pixel to a cell and to draw a line.
+static func cube_round(coordinate: Vector2) -> Vector2i:
+	var s: float = -coordinate.x - coordinate.y
+
+	var q_rounded: int = roundi(coordinate.x)
+	var r_rounded: int = roundi(coordinate.y)
+	var s_rounded: int = roundi(s)
+
+	# The result is already a valid cell: q + r + s = 0.
+	if (q_rounded + r_rounded + s_rounded) == 0:
+		return from_cube(Vector3i(q_rounded, r_rounded, s_rounded))
+
+	# If q + r + s != 0, one of the numbers was rounded the wrong way: it is the one with the
+	# largest rounding error. Recompute it from the two others.
+
+	var delta_q: float = absf(q_rounded - coordinate.x)
+	var delta_r: float = absf(r_rounded - coordinate.y)
+	var delta_s: float = absf(s_rounded - s)
+
+	if delta_q > delta_r and delta_q > delta_s:
+		q_rounded = -r_rounded - s_rounded
+	elif delta_r > delta_s:
+		r_rounded = -q_rounded - s_rounded
+	else:
+		s_rounded = -q_rounded - r_rounded
+
+	return from_cube(Vector3i(q_rounded, r_rounded, s_rounded))

@@ -133,6 +133,17 @@ var offset_axial_even_q_cases: Array = ParameterFactory.named_parameters(
 	]
 )
 
+var round_cases: Array = ParameterFactory.named_parameters(
+	["unrounded", "rounded"],
+	[
+		[Vector2(2.0, 1.0), Vector2i(2, 1)],
+		[Vector2(1.473, 0.625), Vector2i(1, 1)],
+		[Vector2(1.25, 0.804), Vector2i(1, 1)],
+		[Vector2(-0.6, 0.3), Vector2i(0, 0)],
+		[Vector2(-1.2, 2.1), Vector2i(-1, 2)]
+	]
+)
+
 
 func test_coord_to_cube(p = use_parameters(axial_to_cube_cases)) -> void:
 	# Given axial coordinate (q, r)
@@ -382,3 +393,14 @@ func test_coord_to_offset_invalid_layout() -> void:
 	# Then an error is pushed for the to_offset function and the result is Vector2i.ZERO
 	assert_push_error("HexCoords.to_offset")
 	assert_eq(offset_coord, Vector2i.ZERO)
+
+
+func test_coord_round(p = use_parameters(round_cases)) -> void:
+	# Given an unrounded coordinate
+	var unrounded_coord: Vector2 = p.unrounded
+
+	# When rounding the coordinate
+	var rounded_coord: Vector2i = HexCoords.cube_round(unrounded_coord)
+
+	# Then the coordinate is rounded to an integer value.
+	assert_eq(rounded_coord, p.rounded)
