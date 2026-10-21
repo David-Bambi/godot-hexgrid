@@ -1,24 +1,28 @@
 extends GutTest
 
-
 var grid: HexGrid
+
 
 class Terrain:
 	pass
 
-var grid_cell : Array = ParameterFactory.named_parameters(
-	["cell", "value"],
-	[
-		[Vector2i(1, 5), 5],
-		[Vector2i(-2, 2), 'A'],
-		[Vector2i(0, 0), 0],
-		[Vector2i(-6, -7), Terrain.new()],
-		[Vector2i(4, 1), 0.0],
-		[Vector2i(7, -1), "Test"],
-		[Vector2i(-1, -3), Resource.new()],
-		[Vector2i(-1, -3), false],
-		[Vector2i(4, 1), []],
-	]
+
+var grid_cell: Array = (
+	ParameterFactory
+	. named_parameters(
+		["cell", "value"],
+		[
+			[Vector2i(1, 5), 5],
+			[Vector2i(-2, 2), "A"],
+			[Vector2i(0, 0), 0],
+			[Vector2i(-6, -7), Terrain.new()],
+			[Vector2i(4, 1), 0.0],
+			[Vector2i(7, -1), "Test"],
+			[Vector2i(-1, -3), Resource.new()],
+			[Vector2i(-1, -3), false],
+			[Vector2i(4, 1), []],
+		]
+	)
 )
 
 
@@ -38,7 +42,7 @@ func test_set_cell_grid(p = use_parameters(grid_cell)) -> void:
 
 func test_set_null_cell_grid() -> void:
 	# Given an empty grid and a cell position
-	var cell_pos : Vector2i = Vector2i(1, 1)
+	var cell_pos: Vector2i = Vector2i(1, 1)
 	# When setting the value of a cell with a null value
 	grid.set_cell(cell_pos, null)
 
@@ -51,9 +55,9 @@ func test_set_null_cell_grid() -> void:
 class TestFilledGrid:
 	extends GutTest
 
-	var cells : Dictionary[Vector2i, Variant] = {
-		Vector2i(1, 5):  5,
-		Vector2i(-2, 2):  'A',
+	var cells: Dictionary[Vector2i, Variant] = {
+		Vector2i(1, 5): 5,
+		Vector2i(-2, 2): "A",
 		Vector2i(0, 0): 0,
 		Vector2i(-6, -7): Terrain.new(),
 		Vector2i(4, 1): 0.0,
@@ -61,60 +65,55 @@ class TestFilledGrid:
 		Vector2i(-1, -3): Resource.new()
 	}
 
-	var grid : HexGrid
+	var grid: HexGrid
 
 	func before_each() -> void:
 		grid = HexGrid.new()
 		for cell in cells:
 			grid.set_cell(cell, cells[cell])
 
-
 	func test_get_missing_cell_grid() -> void:
 		# Given a filled grid
 		# When getting the value of a missing cell
-		var value : Variant = grid.get_cell(Vector2i(1, 1))
+		var value: Variant = grid.get_cell(Vector2i(1, 1))
 
 		# Then the value of the cell is null and no error is pushed
 		assert_null(value)
 
-
 	func test_get_missing_cell_default_grid() -> void:
 		# Given a filled grid
 		# When getting the value of a missing cell with a default
-		var value : Variant = grid.get_cell(Vector2i(1, 1), -1)
+		var value: Variant = grid.get_cell(Vector2i(1, 1), -1)
 
 		# Then the default is returned because the cell is missing
 		assert_eq(value, -1)
 
-
 	func test_get_existing_cell_default_grid() -> void:
 		# Given a filled grid with an existing cell
-		var existing_cell : Vector2i = Vector2i(-2, 2)
+		var existing_cell: Vector2i = Vector2i(-2, 2)
 		assert_true(grid.has_cell(existing_cell))
 
 		# When getting the value of this cell with a default
-		var value : Variant = grid.get_cell(existing_cell, false)
+		var value: Variant = grid.get_cell(existing_cell, false)
 
 		# Then the value of the cell is returned and the default is ignored
 		assert_eq(value, cells[existing_cell])
 
-
 	func test_overwrite_cell_grid() -> void:
 		# Given a filled grid and an existing cell in the grid
-		var cell_pos : Vector2i = Vector2i(7, -1)
+		var cell_pos: Vector2i = Vector2i(7, -1)
 		assert_true(grid.has_cell(cell_pos))
 
 		# When overwriting the cell with a new value
-		var val : int = 10
+		var val: int = 10
 		grid.set_cell(cell_pos, val)
 
 		# Then the cell has the new value
 		assert_eq(grid.get_cell(cell_pos), val)
 
-
 	func test_set_null_existing_cell_grid() -> void:
 		# Given a filled grid and an existing cell in the grid
-		var cell_pos : Vector2i = Vector2i(1, 5)
+		var cell_pos: Vector2i = Vector2i(1, 5)
 		assert_true(grid.has_cell(cell_pos))
 
 		# When setting the value of this cell with a null value
@@ -125,45 +124,41 @@ class TestFilledGrid:
 		assert_true(grid.has_cell(cell_pos))
 		assert_eq(grid.get_cell(cell_pos), cells[cell_pos])
 
-
 	func test_erase_missing_cell_grid() -> void:
 		# Given a filled grid with no cell at (1, 1)
 		# When erasing the value of this missing cell
-		var is_erased : bool = grid.erase_cell(Vector2i(1, 1))
+		var is_erased: bool = grid.erase_cell(Vector2i(1, 1))
 
 		# Then nothing is erased because the cell is missing, and the grid keeps all its cells
 		assert_false(is_erased)
 		assert_eq(grid.get_cell_count(), cells.size())
 
-
 	func test_erase_cell_grid() -> void:
 		# Given a filled grid with a cell at (1, 5)
-		var cell_pos : Vector2i = Vector2i(1, 5)
+		var cell_pos: Vector2i = Vector2i(1, 5)
 		assert_true(grid.has_cell(cell_pos))
 
 		# When erasing the value of this cell
-		var is_erased : bool = grid.erase_cell(cell_pos)
+		var is_erased: bool = grid.erase_cell(cell_pos)
 
 		# Then the cell is erased and the grid no longer has it
 		assert_true(is_erased)
 		assert_false(grid.has_cell(cell_pos))
 
-
 	func test_get_cell_count() -> void:
 		# Given a grid filled with many cells
-		var expected_count : int = cells.size()
+		var expected_count: int = cells.size()
 
 		# When getting the cell count of the grid
-		var cell_count : int = grid.get_cell_count()
+		var cell_count: int = grid.get_cell_count()
 
 		# Then it returns the number of cells in the grid
 		assert_eq(cell_count, expected_count)
 
-
 	func test_get_cells_grid() -> void:
 		# Given a filled grid
 		# When getting the cells of the grid
-		var cells_result : Array[Vector2i] = grid.get_cells()
+		var cells_result: Array[Vector2i] = grid.get_cells()
 
 		# Then the positions of all the cells of the grid are returned, in any order, and the number
 		# of positions is the same as the number of cells in the grid
@@ -172,10 +167,9 @@ class TestFilledGrid:
 
 		assert_eq(cells_result.size(), cells.size())
 
-
 	func test_get_cells_copy_grid() -> void:
 		# Given a filled grid and the positions of its cells
-		var cells_result : Array[Vector2i] = grid.get_cells()
+		var cells_result: Array[Vector2i] = grid.get_cells()
 
 		# When modifying the returned array
 		cells_result.clear()
@@ -185,7 +179,6 @@ class TestFilledGrid:
 		assert_eq(grid.get_cell_count(), cells.size())
 		assert_false(grid.has_cell(Vector2i(1, 1)))
 		assert_eq(grid.get_cells().size(), cells.size())
-
 
 	func test_clear_grid() -> void:
 		# Given a filled grid with at least one cell
@@ -202,23 +195,21 @@ class TestFilledGrid:
 class TestSaveGrid:
 	extends GutTest
 
-	const PATH : String = "user://test_hex_grid.tres"
+	const PATH: String = "user://test_hex_grid.tres"
 
 	func after_each() -> void:
 		DirAccess.remove_absolute(PATH)
 
-
 	func test_saved_grid_keeps_its_cells() -> void:
 		# Given a grid filled with a few cells
-		var grid : HexGrid = HexGrid.new()
-		var cell1 : Vector2i = Vector2i(0,0)
-		var cell2 : Vector2i = Vector2i(-2,3)
-		var cell3 : Vector2i = Vector2i(1,8)
+		var grid: HexGrid = HexGrid.new()
+		var cell1: Vector2i = Vector2i(0, 0)
+		var cell2: Vector2i = Vector2i(-2, 3)
+		var cell3: Vector2i = Vector2i(1, 8)
 
 		grid.set_cell(cell1, 5)
 		grid.set_cell(cell2, "forest")
 		grid.set_cell(cell3, false)
-
 
 		# When saving it to a .tres file and loading it back
 		assert_eq(ResourceSaver.save(grid, PATH), OK)
