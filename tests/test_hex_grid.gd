@@ -95,6 +95,15 @@ func test_clear_empty_grid_emits_no_signal() -> void:
 	assert_signal_emit_count(grid.changed, 0)
 
 
+func test_get_neighbors_on_empty_grid_returns_empty() -> void:
+	# Given an empty grid
+	# When getting the neighbors of a cell
+	var neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(-2, 3))
+
+	# Then an empty array is returned
+	assert_eq(neighbors, [])
+
+
 class TestFilledGrid:
 	extends GutTest
 
@@ -385,3 +394,90 @@ class TestSaveGrid:
 		assert_eq(loaded.get_cell(cell1), grid.get_cell(cell1))
 		assert_eq(loaded.get_cell(cell2), grid.get_cell(cell2))
 		assert_eq(loaded.get_cell(cell3), grid.get_cell(cell3))
+
+
+class TestGridNeighbors:
+	extends GutTest
+
+	# (1, -1) and its 6 neighbors, in direction order, plus the isolated cell (-3, 0)
+	var cells: Dictionary[Vector2i, Variant] = {
+		Vector2i(1, -1): 0,
+		Vector2i(2, -1): 1,
+		Vector2i(2, -2): 2,
+		Vector2i(1, -2): 3,
+		Vector2i(0, -1): 4,
+		Vector2i(0, 0): 5,
+		Vector2i(1, 0): 6,
+		Vector2i(-3, 0): -1
+	}
+
+	var grid: HexGrid
+
+	func before_each() -> void:
+		grid = HexGrid.new()
+		for cell in cells:
+			grid.set_cell(cell, cells[cell])
+
+	func test_get_neighbors_of_surrounded_cell_returns_all_six() -> void:
+		# Given a cell whose 6 neighbors are all present
+		# When getting the neighbors of this cell
+		var neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(1, -1))
+
+		# Then the 6 neighbors are returned, in direction order
+		var expected_neighbors: Array[Vector2i] = [
+			Vector2i(2, -1),
+			Vector2i(2, -2),
+			Vector2i(1, -2),
+			Vector2i(0, -1),
+			Vector2i(0, 0),
+			Vector2i(1, 0)
+		]
+
+		assert_eq(neighbors, expected_neighbors)
+
+	func test_get_neighbors_of_edge_cell_returns_present_ones() -> void:
+		# Given a cell at the edge of the grid
+		# When getting the neighbors of this cell
+		var neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(0, -1))
+
+		# Then only the present neighbors are returned, in direction order
+		var expected_neighbors: Array[Vector2i] = [
+			Vector2i(1, -1),
+			Vector2i(1, -2),
+			Vector2i(0, 0),
+		]
+
+		assert_eq(neighbors, expected_neighbors)
+
+	func test_get_neighbors_of_isolated_cell_returns_empty() -> void:
+		# Given a cell with no present neighbor
+		# When getting the neighbors of this cell
+		var neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(-3, 0))
+
+		# Then an empty array is returned
+		assert_eq(neighbors, [])
+
+	func test_get_neighbors_of_missing_cell_returns_present_ones() -> void:
+		# Given a missing cell next to present cells
+		# When getting the neighbors of this missing cell
+		var neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(2, 0))
+
+		# Then the present neighbors are returned, in direction order, and no error is pushed
+		var expected_neighbors: Array[Vector2i] = [
+			Vector2i(2, -1),
+			Vector2i(1, 0),
+		]
+
+		assert_eq(neighbors, expected_neighbors)
+
+	func test_get_neighbors_returns_copy() -> void:
+		# Given the neighbors of a cell
+		var neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(1, -1))
+
+		# When modifying the returned array
+		neighbors.clear()
+
+		# Then the grid is unchanged and the neighbors of the cell are still the same
+		var grid_neighbors: Array[Vector2i] = grid.get_neighbors(Vector2i(1, -1))
+		assert_eq(grid_neighbors.size(), 6)
+		assert_eq(neighbors.size(), 0)

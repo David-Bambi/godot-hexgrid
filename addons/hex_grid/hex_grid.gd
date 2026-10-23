@@ -75,3 +75,16 @@ func clear() -> void:
 		cell_changed.emit(cell)
 
 	changed.emit()
+
+
+## Returns the neighbors of [param cell] that are present in the grid, in direction order (see
+## [method HexCoords.neighbors]). [param cell] itself may be missing. The array is a new copy.
+func get_neighbors(cell: Vector2i) -> Array[Vector2i]:
+	var neighbor_coord: Array[Vector2i] = HexCoords.neighbors(cell)
+	var neighbor_to_ret: Array[Vector2i] = []
+
+	for coord in neighbor_coord:
+		if has_cell(coord):
+			neighbor_to_ret.push_back(coord)
+
+	return neighbor_to_ret
