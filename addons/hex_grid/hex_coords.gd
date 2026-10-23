@@ -201,3 +201,26 @@ static func ring(center: Vector2i, radius: int) -> Array[Vector2i]:
 			cell = neighbor(cell, i)
 
 	return cells
+
+
+## Returns the cells crossed by the segment from [param origin] to [param destination], both
+## included, in order: [code]distance + 1[/code] cells, each one a neighbor of the previous one.
+## Each point of the segment is rounded with [method cube_round]. Returns [code][origin][/code]
+## if [param origin] and [param destination] are the same cell.
+static func line(origin: Vector2i, destination: Vector2i) -> Array[Vector2i]:
+	var dist: int = distance(origin, destination)
+	var cells: Array[Vector2i] = []
+
+	if dist == 0:
+		cells.append(origin)
+		return cells
+
+	# Both ends are nudged by the same tiny offset: a point exactly on an edge between two
+	# cells is then always rounded to the same side.
+	var origin_epsilon: Vector2 = Vector2(origin) + Vector2(1e-6, 2e-6)
+	var destination_epsilon: Vector2 = Vector2(destination) + Vector2(1e-6, 2e-6)
+
+	for i in range(dist + 1):
+		cells.append(cube_round(origin_epsilon.lerp(destination_epsilon, float(i) / dist)))
+
+	return cells

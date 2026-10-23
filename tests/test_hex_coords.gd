@@ -723,3 +723,157 @@ class TestCellsRing:
 		# Then an error from HexCoords.ring is pushed and the returned array is empty
 		assert_push_error("HexCoords.ring")
 		assert_eq(cell_ring, [])
+
+
+class TestLine:
+	extends GutTest
+
+	func test_line_returns_crossed_cells_in_order() -> void:
+		# Given two cells
+		var cell_a: Vector2i = Vector2i(-3, 2)
+		var cell_b: Vector2i = Vector2i(2, -2)
+
+		# When getting the line between the two cells
+		var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+		var expected_cells: Array[Vector2i] = [
+			Vector2i(-3, 2),
+			Vector2i(-2, 1),
+			Vector2i(-1, 0),
+			Vector2i(0, 0),
+			Vector2i(1, -1),
+			Vector2i(2, -2)
+		]
+
+		# Then the cells crossed by the line are returned, from the first cell to the second
+		assert_eq(line_cells, expected_cells)
+
+	func test_line_to_same_cell_returns_only_that_cell() -> void:
+		# Given a cell
+		var cell: Vector2i = Vector2i(-2, -2)
+
+		# When getting the line from the cell to itself
+		var line_cells: Array[Vector2i] = HexCoords.line(cell, cell)
+
+		# Then only this cell is returned
+		assert_eq(line_cells, [cell])
+
+	func test_line_has_distance_plus_one_cells() -> void:
+		# Given two cells at a distance N from each other
+		var cell_a: Vector2i = Vector2i(-3, 2)
+		var cell_b: Vector2i = Vector2i(2, -2)
+		var distance: int = HexCoords.distance(cell_a, cell_b)
+
+		# When getting the line between the two cells
+		var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+
+		# Then there are N + 1 cells, starting with the first cell and ending with the second
+		assert_eq(line_cells.size(), distance + 1)
+		assert_eq(line_cells.front(), cell_a)
+		assert_eq(line_cells.back(), cell_b)
+
+	func test_line_cells_are_neighbors() -> void:
+		# Given two cells far from each other
+		var cell_a: Vector2i = Vector2i(-3, 3)
+		var cell_b: Vector2i = Vector2i(3, -3)
+
+		# When getting the line between the two cells
+		var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+
+		# Then each cell of the line is at a distance of 1 from the previous one
+		assert_eq(line_cells.size(), 7)
+		var origin: Vector2i = cell_a
+		for cell in line_cells:
+			if cell == origin:
+				continue
+
+			assert_eq(HexCoords.distance(origin, cell), 1)
+			origin = cell
+
+	func test_line_along_direction_is_straight() -> void:
+		# Given a cell and, for each direction, the cell 3 steps away in that direction
+		var origin: Vector2i = Vector2i(0, 0)
+		var directions: Array[Vector2i] = [
+			Vector2i(1, 0),
+			Vector2i(1, -1),
+			Vector2i(0, -1),
+			Vector2i(-1, 0),
+			Vector2i(-1, 1),
+			Vector2i(0, 1)
+		]
+
+		for d in directions:
+			var cell_a: Vector2i = origin
+			var cell_b: Vector2i = origin + (d * 3)
+
+			# When getting the line between the two cells
+			var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+
+			# Then the line follows the direction: the cell, then 1, 2 and 3 steps away
+			assert_eq(line_cells.size(), 4)
+			assert_eq(line_cells[0], cell_a)
+			cell_a += d
+			assert_eq(line_cells[1], cell_a)
+			cell_a += d
+			assert_eq(line_cells[2], cell_a)
+			cell_a += d
+			assert_eq(line_cells[3], cell_a)
+
+	func test_line_on_edge_is_nudged() -> void:
+		# Given two cells whose line passes exactly on an edge, (0, 0) and (2, -1)
+		var cell_a: Vector2i = Vector2i(0, 0)
+		var cell_b: Vector2i = Vector2i(2, -1)
+
+		# When getting the line between the two cells
+		var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+		var expected_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, -1)]
+
+		# Then the nudge settles the tie: (0, 0), (1, 0), (2, -1)
+		assert_eq(line_cells, expected_cells)
+
+	func test_line_reversed_is_same_cells() -> void:
+		# Given two cells
+		var cell_a: Vector2i = Vector2i(-3, 3)
+		var cell_b: Vector2i = Vector2i(3, -3)
+
+		# When getting the line from the first cell to the second, then from the second to the first
+		var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+		var line_cells_reversed: Array[Vector2i] = HexCoords.line(cell_b, cell_a)
+
+		# Then the second line is the first one reversed
+		assert_eq(line_cells.size(), 7)
+		assert_eq(line_cells_reversed.size(), 7)
+		line_cells.reverse()
+		assert_eq(line_cells, line_cells_reversed)
+
+	func test_line_is_shifted_by_origin() -> void:
+		# Given a line from the origin and the same line from another cell
+		var origin: Vector2i = Vector2i(0, 0)
+		var destination: Vector2i = Vector2i(2, -3)
+		var line_cells: Array[Vector2i] = HexCoords.line(origin, destination)
+		assert_eq(line_cells.size(), 4)
+
+		# When getting the line from the other cell
+		var shift: Vector2i = Vector2i(2, 1)
+		var shifted_line: Array[Vector2i] = HexCoords.line(origin + shift, destination + shift)
+		assert_eq(shifted_line.size(), 4)
+
+		var expected_cell_array: Array[Vector2i] = []
+
+		# Then it is the line from the origin, shifted by the other cell
+		for cell in line_cells:
+			expected_cell_array.append(cell + shift)
+
+		assert_eq(shifted_line, expected_cell_array)
+
+	func test_line_to_neighbor_returns_both_cells() -> void:
+		# Given a cell and one of its neighbors
+		var cell_a: Vector2i = Vector2i(-4, 5)
+		var cell_b: Vector2i = HexCoords.neighbor(cell_a, 3)
+
+		# When getting the line between the two cells
+		var line_cells: Array[Vector2i] = HexCoords.line(cell_a, cell_b)
+
+		# Then only the two cells are returned
+		assert_eq(line_cells.size(), 2)
+		assert_eq(line_cells[0], cell_a)
+		assert_eq(line_cells[1], cell_b)
