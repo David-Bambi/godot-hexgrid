@@ -52,6 +52,49 @@ func test_set_null_cell_grid() -> void:
 	assert_null(grid.get_cell(cell_pos))
 
 
+func test_set_missing_cell_emits_signals() -> void:
+	# Given an empty grid whose signals are watched
+	watch_signals(grid)
+	var cell_pos: Vector2i = Vector2i(1, 1)
+
+	# When setting the value of a missing cell
+	grid.set_cell(cell_pos, "Test")
+
+	# Then cell_changed is emitted once with the cell, and changed is emitted once
+	assert_signal_emit_count(grid.cell_changed, 1)
+	assert_signal_emitted_with_parameters(grid.cell_changed, [cell_pos])
+	assert_signal_emit_count(grid.changed, 1)
+
+
+func test_set_null_cell_emits_no_signal() -> void:
+	# Given an empty grid whose signals are watched
+	watch_signals(grid)
+	var cell_pos: Vector2i = Vector2i(1, 1)
+
+	# When setting a cell with a null value
+	grid.set_cell(cell_pos, null)
+
+	# Then an error is pushed, no signal is emitted and the cell is not set
+	assert_signal_emit_count(grid.cell_changed, 0)
+	assert_signal_emit_count(grid.changed, 0)
+	assert_push_error("HexGrid.set_cell")
+	assert_false(grid.has_cell(cell_pos))
+
+
+func test_clear_empty_grid_emits_no_signal() -> void:
+	# Given an empty grid whose signals are watched
+	watch_signals(grid)
+	assert_eq(grid.get_cell_count(), 0)
+	assert_eq(grid.get_cells(), [])
+
+	# When clearing the grid
+	grid.clear()
+
+	# Then no signal is emitted
+	assert_signal_emit_count(grid.cell_changed, 0)
+	assert_signal_emit_count(grid.changed, 0)
+
+
 class TestFilledGrid:
 	extends GutTest
 
@@ -190,6 +233,127 @@ class TestFilledGrid:
 		# Then the grid has no more cells
 		assert_eq(grid.get_cell_count(), 0)
 		assert_true(grid.get_cells().is_empty())
+
+	func test_set_new_value_emits_signals() -> void:
+		# Given a filled grid whose signals are watched
+		watch_signals(grid)
+		var cell_pos: Vector2i = Vector2i(1, 5)
+		assert_true(grid.has_cell(cell_pos))
+
+		# When setting the value of this existing cell with a new value
+		grid.set_cell(cell_pos, "Test")
+
+		# Then cell_changed is emitted once with the cell, changed is emitted once, and the cell has
+		# the new value
+		assert_signal_emit_count(grid.cell_changed, 1)
+		assert_signal_emitted_with_parameters(grid.cell_changed, [cell_pos])
+		assert_signal_emit_count(grid.changed, 1)
+		assert_eq(grid.get_cell(cell_pos), "Test")
+
+	func test_set_same_value_emits_no_signal() -> void:
+		# Given a filled grid whose signals are watched
+		watch_signals(grid)
+		var cell_pos: Vector2i = Vector2i(1, 5)
+		assert_true(grid.has_cell(cell_pos))
+
+		# When setting the value of this cell with its current value
+		grid.set_cell(cell_pos, cells[cell_pos])
+
+		# Then no signal is emitted and the cell keeps its value
+		assert_signal_emit_count(grid.cell_changed, 0)
+		assert_signal_emit_count(grid.changed, 0)
+		assert_eq(grid.get_cell(cell_pos), cells[cell_pos])
+
+	func test_erase_missing_cell_emits_no_signal() -> void:
+		# Given a filled grid whose signals are watched
+		watch_signals(grid)
+		var cell_pos: Vector2i = Vector2i(1, 1)
+		assert_false(grid.has_cell(cell_pos))
+
+		# When erasing this missing cell
+		var is_erased: bool = grid.erase_cell(cell_pos)
+
+		# Then nothing is erased and no signal is emitted
+		assert_false(is_erased)
+		assert_signal_emit_count(grid.cell_changed, 0)
+		assert_signal_emit_count(grid.changed, 0)
+
+	func test_erase_existing_cell_emits_signals() -> void:
+		# Given a filled grid whose signals are watched
+		watch_signals(grid)
+		var cell_pos: Vector2i = Vector2i(-6, -7)
+		assert_true(grid.has_cell(cell_pos))
+
+		# When erasing this existing cell
+		var is_erased: bool = grid.erase_cell(cell_pos)
+
+		# Then the cell is erased, cell_changed is emitted once with the cell, and changed is emitted
+		# once
+		assert_true(is_erased)
+		assert_signal_emit_count(grid.cell_changed, 1)
+		assert_signal_emitted_with_parameters(grid.cell_changed, [cell_pos])
+		assert_signal_emit_count(grid.changed, 1)
+
+	func test_clear_emits_cell_changed_per_cell() -> void:
+		# Given a filled grid with at least one cell, whose signals are watched
+		watch_signals(grid)
+		var cell_count: int = grid.get_cell_count()
+		assert_gt(cell_count, 0)
+
+		# When clearing the grid
+		grid.clear()
+
+		# Then cell_changed is emitted once per cell, changed is emitted only once, and the grid is
+		# empty
+		assert_signal_emit_count(grid.cell_changed, cell_count)
+		assert_signal_emit_count(grid.changed, 1)
+		assert_eq(grid.get_cells(), [])
+		assert_eq(grid.get_cell_count(), 0)
+
+	func test_cell_changed_is_emitted_after_set() -> void:
+		# Given a filled grid, a missing cell and a receiver that reads the cell when cell_changed
+		# is emitted
+		var cell_pos: Vector2i = Vector2i(1, 1)
+		var read_values: Array = []
+		grid.cell_changed.connect(func(cell: Vector2i): read_values.append(grid.get_cell(cell)))
+
+		# When setting the value of the cell
+		grid.set_cell(cell_pos, "Test")
+
+		# Then the receiver already reads the new value
+		assert_eq(read_values, ["Test"])
+
+	func test_cell_changed_is_emitted_after_erase() -> void:
+		# Given a filled grid, an existing cell and a receiver that reads the cell when
+		# cell_changed is emitted
+		var cell_pos: Vector2i = Vector2i(-1, -3)
+		assert_true(grid.has_cell(cell_pos))
+		var read_values: Array = []
+		grid.cell_changed.connect(func(cell: Vector2i): read_values.append(grid.get_cell(cell)))
+
+		# When erasing the cell
+		var is_erased: bool = grid.erase_cell(cell_pos)
+
+		# Then the cell is erased and the receiver already reads null
+		assert_true(is_erased)
+		assert_eq(read_values, [null])
+
+	func test_cell_changed_is_emitted_after_clear() -> void:
+		# Given a filled grid with at least one cell and a receiver that reads the cell when
+		# cell_changed is emitted
+		var cell_count: int = grid.get_cell_count()
+		assert_gt(cell_count, 0)
+
+		var read_values: Array[bool]
+		grid.cell_changed.connect(func(cell: Vector2i): read_values.append(grid.has_cell(cell)))
+
+		# When clearing the grid
+		grid.clear()
+
+		# Then the receiver is called once per cell and already finds each cell missing
+		assert_eq(read_values.size(), cell_count)
+		for has_cell in read_values:
+			assert_false(has_cell)
 
 
 class TestSaveGrid:
