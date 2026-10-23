@@ -404,3 +404,322 @@ func test_coord_round(p = use_parameters(round_cases)) -> void:
 
 	# Then the coordinate is rounded to an integer value.
 	assert_eq(rounded_coord, p.rounded)
+
+
+class TestCellsInRange:
+	extends GutTest
+
+	var expected_cells_from_zero_center: Array = [
+		[Vector2i(0, 0)],
+		[
+			Vector2i(-1, 0),
+			Vector2i(-1, 1),
+			Vector2i(0, -1),
+			Vector2i(0, 0),
+			Vector2i(0, 1),
+			Vector2i(1, -1),
+			Vector2i(1, 0)
+		],
+		[
+			Vector2i(-2, 0),
+			Vector2i(-2, 1),
+			Vector2i(-2, 2),
+			Vector2i(-1, -1),
+			Vector2i(-1, 0),
+			Vector2i(-1, 1),
+			Vector2i(-1, 2),
+			Vector2i(0, -2),
+			Vector2i(0, -1),
+			Vector2i(0, 0),
+			Vector2i(0, 1),
+			Vector2i(0, 2),
+			Vector2i(1, -2),
+			Vector2i(1, -1),
+			Vector2i(1, 0),
+			Vector2i(1, 1),
+			Vector2i(2, -2),
+			Vector2i(2, -1),
+			Vector2i(2, 0)
+		],
+		[
+			Vector2i(-3, 0),
+			Vector2i(-3, 1),
+			Vector2i(-3, 2),
+			Vector2i(-3, 3),
+			Vector2i(-2, -1),
+			Vector2i(-2, 0),
+			Vector2i(-2, 1),
+			Vector2i(-2, 2),
+			Vector2i(-2, 3),
+			Vector2i(-1, -2),
+			Vector2i(-1, -1),
+			Vector2i(-1, 0),
+			Vector2i(-1, 1),
+			Vector2i(-1, 2),
+			Vector2i(-1, 3),
+			Vector2i(0, -3),
+			Vector2i(0, -2),
+			Vector2i(0, -1),
+			Vector2i(0, 0),
+			Vector2i(0, 1),
+			Vector2i(0, 2),
+			Vector2i(0, 3),
+			Vector2i(1, -3),
+			Vector2i(1, -2),
+			Vector2i(1, -1),
+			Vector2i(1, 0),
+			Vector2i(1, 1),
+			Vector2i(1, 2),
+			Vector2i(2, -3),
+			Vector2i(2, -2),
+			Vector2i(2, -1),
+			Vector2i(2, 0),
+			Vector2i(2, 1),
+			Vector2i(3, -3),
+			Vector2i(3, -2),
+			Vector2i(3, -1),
+			Vector2i(3, 0)
+		]
+	]
+
+	# Takes an untyped Array, unlike TestSpiral: each list of expected_cells_from_zero_center is
+	# an untyped Array, and Godot refuses it for an Array[Vector2i] parameter (a cast with `as`
+	# does not convert it).
+	func _shift_cell_array(shift: Vector2i, cells: Array) -> Array[Vector2i]:
+		var shifted: Array[Vector2i] = []
+
+		for cell in cells:
+			shifted.append(cell + shift)
+
+		return shifted
+
+	func test_cells_in_range_from_zero_center_returns_cells_by_column() -> void:
+		# Given a center cell and the cells in range for each radius from 0 to 3, column by column
+		var center: Vector2i = Vector2i(0, 0)
+
+		# When getting the cells in range for a radius from 0 to 3
+		for n in range(4):
+			var cell_in_range: Array[Vector2i] = HexCoords.cells_in_range(center, n)
+			var count: int = 3 * n * (n + 1) + 1
+
+			# Then there are 3n(n + 1) + 1 cells, in the expected order
+			assert_eq(cell_in_range.size(), count)
+			assert_eq(cell_in_range, expected_cells_from_zero_center[n])
+
+	func test_cells_in_range_different_from_zero_center_returns_cells_by_column() -> void:
+		# Given a center cell other than the origin
+		var center: Vector2i = Vector2i(-2, 6)
+
+		# When getting the cells in range for a radius from 0 to 3
+		for n in range(4):
+			var cell_in_range: Array[Vector2i] = HexCoords.cells_in_range(center, n)
+
+			var count: int = 3 * n * (n + 1) + 1
+			var expected_cells := _shift_cell_array(center, expected_cells_from_zero_center[n])
+
+			# Then they are the cells around the origin, shifted by the center
+			assert_eq(cell_in_range.size(), count)
+			assert_eq(cell_in_range, expected_cells)
+
+	func test_cells_in_range_with_negative_radius_push_error() -> void:
+		# Given a center cell
+		var center_coord: Vector2i = Vector2i(0, 0)
+
+		# When getting the cells in range for a negative radius
+		var cell_in_range: Array[Vector2i] = HexCoords.cells_in_range(center_coord, -1)
+
+		# Then an error from HexCoords.cells_in_range is pushed and the returned array is empty
+		assert_push_error("HexCoords.cells_in_range")
+		assert_eq(cell_in_range, [])
+
+
+class TestSpiral:
+	extends GutTest
+
+	var expected_cells_from_zero_center: Array[Vector2i] = [
+		Vector2i(0, 0),
+		Vector2i(-1, 1),
+		Vector2i(0, 1),
+		Vector2i(1, 0),
+		Vector2i(1, -1),
+		Vector2i(0, -1),
+		Vector2i(-1, 0),
+		Vector2i(-2, 2),
+		Vector2i(-1, 2),
+		Vector2i(0, 2),
+		Vector2i(1, 1),
+		Vector2i(2, 0),
+		Vector2i(2, -1),
+		Vector2i(2, -2),
+		Vector2i(1, -2),
+		Vector2i(0, -2),
+		Vector2i(-1, -1),
+		Vector2i(-2, 0),
+		Vector2i(-2, 1),
+		Vector2i(-3, 3),
+		Vector2i(-2, 3),
+		Vector2i(-1, 3),
+		Vector2i(0, 3),
+		Vector2i(1, 2),
+		Vector2i(2, 1),
+		Vector2i(3, 0),
+		Vector2i(3, -1),
+		Vector2i(3, -2),
+		Vector2i(3, -3),
+		Vector2i(2, -3),
+		Vector2i(1, -3),
+		Vector2i(0, -3),
+		Vector2i(-1, -2),
+		Vector2i(-2, -1),
+		Vector2i(-3, 0),
+		Vector2i(-3, 1),
+		Vector2i(-3, 2)
+	]
+
+	func _shift_cell_array(shift: Vector2i, cells: Array[Vector2i]) -> Array[Vector2i]:
+		var shifted: Array[Vector2i] = []
+
+		for cell in cells:
+			shifted.append(cell + shift)
+
+		return shifted
+
+	func test_spiral_returns_cells_from_center_outwards() -> void:
+		# Given a center cell and the spiral of radius 3, from the center outwards
+		var center_coord: Vector2i = Vector2i(0, 0)
+
+		# When getting the spiral for a radius from 0 to 3
+		for n in range(4):
+			var cell_spiral: Array[Vector2i] = HexCoords.spiral(center_coord, n)
+
+			# Then there are 3n(n + 1) + 1 cells, in the expected order
+			var count: int = 3 * n * (n + 1) + 1
+
+			assert_eq(cell_spiral.size(), count)
+			assert_eq(cell_spiral, expected_cells_from_zero_center.slice(0, count))
+
+	func test_spiral_is_shifted_by_center() -> void:
+		# Given a center cell other than the origin
+		var center_coord: Vector2i = Vector2i(4, -3)
+		var expected_cells := _shift_cell_array(center_coord, expected_cells_from_zero_center)
+
+		# When getting the spiral for a radius from 0 to 3
+		for n in range(4):
+			var cell_spiral: Array[Vector2i] = HexCoords.spiral(center_coord, n)
+
+			# Then it is the spiral around the origin, shifted by the center
+			var count: int = 3 * n * (n + 1) + 1
+
+			assert_eq(cell_spiral.size(), count)
+			assert_eq(cell_spiral, expected_cells.slice(0, count))
+
+	func test_spiral_with_negative_radius_pushes_error() -> void:
+		# Given a center cell
+		var center_coord: Vector2i = Vector2i(0, 0)
+
+		# When getting the spiral for a negative radius
+		var cell_spiral: Array[Vector2i] = HexCoords.spiral(center_coord, -1)
+
+		# Then an error from HexCoords.spiral is pushed and the returned array is empty
+		assert_push_error("HexCoords.spiral")
+		assert_eq(cell_spiral, [])
+
+
+class TestCellsRing:
+	extends GutTest
+
+	var expected_cells_from_zero_center: Array = [
+		[Vector2i(0, 0)],
+		[
+			Vector2i(-1, 1),
+			Vector2i(0, 1),
+			Vector2i(1, 0),
+			Vector2i(1, -1),
+			Vector2i(0, -1),
+			Vector2i(-1, 0),
+		],
+		[
+			Vector2i(-2, 2),
+			Vector2i(-1, 2),
+			Vector2i(0, 2),
+			Vector2i(1, 1),
+			Vector2i(2, 0),
+			Vector2i(2, -1),
+			Vector2i(2, -2),
+			Vector2i(1, -2),
+			Vector2i(0, -2),
+			Vector2i(-1, -1),
+			Vector2i(-2, 0),
+			Vector2i(-2, 1),
+		],
+		[
+			Vector2i(-3, 3),
+			Vector2i(-2, 3),
+			Vector2i(-1, 3),
+			Vector2i(0, 3),
+			Vector2i(1, 2),
+			Vector2i(2, 1),
+			Vector2i(3, 0),
+			Vector2i(3, -1),
+			Vector2i(3, -2),
+			Vector2i(3, -3),
+			Vector2i(2, -3),
+			Vector2i(1, -3),
+			Vector2i(0, -3),
+			Vector2i(-1, -2),
+			Vector2i(-2, -1),
+			Vector2i(-3, 0),
+			Vector2i(-3, 1),
+			Vector2i(-3, 2),
+		],
+	]
+
+	# Takes an untyped Array, unlike TestSpiral: each ring of expected_cells_from_zero_center is
+	# an untyped Array, and Godot refuses it for an Array[Vector2i] parameter (a cast with `as`
+	# does not convert it).
+	func _shift_cell_array(shift: Vector2i, cells: Array) -> Array[Vector2i]:
+		var shifted: Array[Vector2i] = []
+
+		for cell in cells:
+			shifted.append(cell + shift)
+
+		return shifted
+
+	func test_ring_returns_cells_at_exact_distance() -> void:
+		# Given a center cell and the rings of radius 0 to 3, in order
+		var center_coord: Vector2i = Vector2i(0, 0)
+
+		# When getting the ring for a radius from 0 to 3
+		for n in range(4):
+			var cells_ring: Array[Vector2i] = HexCoords.ring(center_coord, n)
+			var count: int = 1 if n == 0 else 6 * n
+
+			# Then there are 6n cells (only the center for a radius of 0), in the expected order
+			assert_eq(cells_ring.size(), count)
+			assert_eq(cells_ring, expected_cells_from_zero_center[n])
+
+	func test_ring_returns_with_different_cells_at_exact_distance() -> void:
+		# Given a center cell other than the origin
+		var center: Vector2i = Vector2i(3, -4)
+
+		# When getting the ring for a radius from 0 to 3
+		for n in range(4):
+			var cells_ring: Array[Vector2i] = HexCoords.ring(center, n)
+
+			var count: int = 1 if n == 0 else 6 * n
+			var expected_cells := _shift_cell_array(center, expected_cells_from_zero_center[n])
+
+			# Then it is the ring around the origin, shifted by the center
+			assert_eq(cells_ring.size(), count)
+			assert_eq(cells_ring, expected_cells)
+
+	func test_ring_with_negative_radius_push_error() -> void:
+		# Given a center cell
+		var center_coord: Vector2i = Vector2i(0, 0)
+
+		# When getting the ring for a negative radius
+		var cell_ring: Array[Vector2i] = HexCoords.ring(center_coord, -1)
+
+		# Then an error from HexCoords.ring is pushed and the returned array is empty
+		assert_push_error("HexCoords.ring")
+		assert_eq(cell_ring, [])

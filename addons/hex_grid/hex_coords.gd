@@ -143,3 +143,61 @@ static func cube_round(coordinate: Vector2) -> Vector2i:
 		s_rounded = -q_rounded - r_rounded
 
 	return from_cube(Vector3i(q_rounded, r_rounded, s_rounded))
+
+
+## Returns the cells at a distance of [param radius] or less from [param center]
+## ([code]3N(N + 1) + 1[/code] cells for a radius N), column by column: [code]q[/code] increasing,
+## then [code]r[/code] increasing.
+## Reports an error and returns an empty array if [param radius] is negative.
+static func cells_in_range(center: Vector2i, radius: int) -> Array[Vector2i]:
+	if radius < 0:
+		push_error("HexCoords.cells_in_range : radius %d must not be negative." % radius)
+		return []
+
+	var cells: Array[Vector2i] = []
+
+	for q in range(-radius, radius + 1):
+		for r in range(max(-radius, -q - radius), min(radius, -q + radius) + 1):
+			cells.append(center + Vector2i(q, r))
+
+	return cells
+
+
+## Returns the same cells as [method cells_in_range], from the center outwards: [param center],
+## then the rings of radius 1 to [param radius] (see [method ring]). Reports an error and returns an
+## empty array if [param radius] is negative.
+static func spiral(center: Vector2i, radius: int) -> Array[Vector2i]:
+	if radius < 0:
+		push_error("HexCoords.spiral : radius %d must not be negative." % radius)
+		return []
+
+	var cells: Array[Vector2i] = []
+
+	for k in range(radius + 1):
+		cells.append_array(ring(center, k))
+
+	return cells
+
+
+## Returns the cells at a distance of exactly [param radius] from [param center] ([code]6N[/code]
+## cells for a radius N), starting at the corner [code]center + direction(4) * radius[/code], then
+## [param radius] steps in each direction 0 to 5. Returns [code][center][/code] if [param radius]
+## is 0. Reports an error and returns an empty array if [param radius] is negative.
+static func ring(center: Vector2i, radius: int) -> Array[Vector2i]:
+	if radius < 0:
+		push_error("HexCoords.ring : radius %d must not be negative." % radius)
+		return []
+
+	var cells: Array[Vector2i] = []
+	var cell: Vector2i = center + _directions[4] * radius
+
+	if radius == 0:
+		cells.append(cell)
+		return cells
+
+	for i in range(6):
+		for n in range(radius):
+			cells.append(cell)
+			cell = neighbor(cell, i)
+
+	return cells
