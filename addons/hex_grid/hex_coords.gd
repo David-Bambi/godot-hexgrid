@@ -224,3 +224,87 @@ static func line(origin: Vector2i, destination: Vector2i) -> Array[Vector2i]:
 		cells.append(cube_round(origin_epsilon.lerp(destination_epsilon, float(i) / dist)))
 
 	return cells
+
+
+## Returns the cells of a parallelogram with [param origin] as its corner:
+## [code]origin + (q, r)[/code] for [code]q[/code] from 0 to [code]size.x - 1[/code] and
+## [code]r[/code] from 0 to [code]size.y - 1[/code] ([code]size.x * size.y[/code] cells), column
+## by column: [code]q[/code] increasing, then [code]r[/code] increasing.
+## Returns an empty array if [code]size.x[/code] or [code]size.y[/code] is 0. Reports an error and
+## returns an empty array if one of them is negative.
+static func parallelogram(origin: Vector2i, size: Vector2i) -> Array[Vector2i]:
+	if size.x < 0 or size.y < 0:
+		push_error("HexCoords.parallelogram : size %s must not be negative." % size)
+		return []
+
+	var para: Array[Vector2i] = []
+
+	for q in range(size.x):
+		for r in range(size.y):
+			para.append(Vector2i(q, r) + origin)
+
+	return para
+
+
+## Returns the cells of a triangle pointing down, with [param origin] as its corner and
+## [param size] cells per side: [code]origin + (q, r)[/code] for [code]q[/code] from 0 to
+## [code]size - 1[/code] and [code]r[/code] from 0 to [code]size - 1 - q[/code]
+## ([code]size(size + 1) / 2[/code] cells), column by column: [code]q[/code] increasing, then
+## [code]r[/code] increasing.
+## Returns an empty array if [param size] is 0. Reports an error and returns an empty array if
+## [param size] is negative.
+static func triangle_down(origin: Vector2i, size: int) -> Array[Vector2i]:
+	if size < 0:
+		push_error("HexCoords.triangle_down : size %d must not be negative." % size)
+		return []
+
+	var triangle: Array[Vector2i] = []
+
+	for q in range(size):
+		for r in range(size - q):
+			triangle.append(Vector2i(q, r) + origin)
+
+	return triangle
+
+
+## Returns the cells of a triangle pointing up, with [param origin] as its corner and
+## [param size] cells per side: [code]origin + (q, r)[/code] for [code]q[/code] from 0 to
+## [code]size - 1[/code] and [code]r[/code] from [code]size - 1 - q[/code] to [code]size - 1[/code]
+## ([code]size(size + 1) / 2[/code] cells), column by column: [code]q[/code] increasing, then
+## [code]r[/code] increasing.
+## Returns an empty array if [param size] is 0. Reports an error and returns an empty array if
+## [param size] is negative.
+static func triangle_up(origin: Vector2i, size: int) -> Array[Vector2i]:
+	if size < 0:
+		push_error("HexCoords.triangle_up : size %d must not be negative." % size)
+		return []
+
+	var triangle: Array[Vector2i] = []
+
+	for q in range(size):
+		for r in range(size - 1 - q, size):
+			triangle.append(Vector2i(q, r) + origin)
+
+	return triangle
+
+
+## Returns the cells of a rectangle in offset coordinates [code](col, row)[/code] of
+## [param layout], converted to axial cells with [method from_offset]:
+## [code]origin + (col, row)[/code] for [code]col[/code] from 0 to [code]size.x - 1[/code] and
+## [code]row[/code] from 0 to [code]size.y - 1[/code] ([code]size.x * size.y[/code] cells), row by
+## row: [code]row[/code] increasing, then [code]col[/code] increasing. [param origin] is in offset
+## coordinates too, so the rectangle keeps its shape whatever the parity of its first row or column.
+## Returns an empty array if [code]size.x[/code] or [code]size.y[/code] is 0. Reports an error and
+## returns an empty array if one of them is negative.
+static func rectangle(origin: Vector2i, size: Vector2i, layout: OffsetLayout) -> Array[Vector2i]:
+	if size.x < 0 or size.y < 0:
+		push_error("HexCoords.rectangle : size %s must not be negative." % size)
+		return []
+
+	var rect: Array[Vector2i] = []
+
+	for row in range(size.y):
+		for col in range(size.x):
+			rect.append(from_offset(Vector2i(col, row) + origin, layout))
+
+	return rect
