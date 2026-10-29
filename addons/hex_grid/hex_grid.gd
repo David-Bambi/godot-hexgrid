@@ -88,3 +88,69 @@ func get_neighbors(cell: Vector2i) -> Array[Vector2i]:
 			neighbor_to_ret.push_back(coord)
 
 	return neighbor_to_ret
+
+
+## Explores the grid from [param start], one step at a time (breadth-first search), and returns
+## [code]came_from[/code]: each reached cell, mapped to the cell it was reached from.
+## [param start] is mapped to itself and is always reached.
+## [br]Only cells present in the grid are reached (see [method get_neighbors]). [param cost] is the
+## movement cost of entering a cell, [code]func(cell: Vector2i) -> float[/code]: here only
+## [constant @GDScript.INF] matters, it blocks the cell. Without [param cost], every present cell
+## can be entered. [param max_steps] limits the number of steps from [param start]; -1 means no
+## limit.
+## [br]Use [method reconstruct_path] to get the path to a reached cell.
+## Reports an error and returns an empty dictionary if [param start] is missing from the grid or
+## if [param max_steps] is lower than -1.
+func breadth_first_search(
+	start: Vector2i, cost: Callable = Callable(), max_steps: int = -1
+) -> Dictionary[Vector2i, Vector2i]:
+	if not has_cell(start):
+		push_error("HexGrid.breadth_first_search : Start position %s is missing from grid." % start)
+		return {}
+
+	if max_steps < -1:
+		push_error("HexGrid.breadth_first_search : Max steps %d can't be lower than -1" % max_steps)
+		return {}
+
+	var border: Array[Vector2i] = [start]
+	var came_from: Dictionary[Vector2i, Vector2i] = {start: start}
+	var steps: Dictionary[Vector2i, int] = {start: 0}
+
+	while not border.is_empty():
+		var current_cell: Vector2i = border.pop_back()
+		var neighbors: Array[Vector2i] = get_neighbors(current_cell)
+
+		for neighbor in neighbors:
+			if came_from.has(neighbor) or (cost.is_valid() and cost.call(neighbor) == INF):
+				continue
+
+			if max_steps != -1 and steps[current_cell] == max_steps:
+				continue
+
+			steps[neighbor] = steps[current_cell] + 1
+			border.push_front(neighbor)
+			came_from[neighbor] = current_cell
+
+	return came_from
+
+
+## Returns the path from the start of [param came_from] to [param destination], both included, by
+## going back through [param came_from] (see [method breadth_first_search]). Returns an empty
+## array if [param destination] was not reached.
+static func reconstruct_path(
+	came_from: Dictionary[Vector2i, Vector2i], destination: Vector2i
+) -> Array[Vector2i]:
+	if not came_from.has(destination):
+		return []
+
+	var path: Array[Vector2i] = [destination]
+	var current_node: Vector2i = destination
+	var came_from_node: Vector2i = came_from[destination]
+
+	while came_from_node != current_node:
+		path.push_back(came_from_node)
+		current_node = came_from_node
+		came_from_node = came_from[came_from_node]
+
+	path.reverse()
+	return path
