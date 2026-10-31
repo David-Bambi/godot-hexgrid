@@ -154,3 +154,75 @@ static func reconstruct_path(
 
 	path.reverse()
 	return path
+
+
+## Explores the grid from [param start], cheapest cells first (Dijkstra's algorithm), and returns a
+## [HexSearchResult]: each reached cell, with the cell it was reached from and its total cost from
+## [param start]. [param start] costs 0, is mapped to itself and is always reached.
+## [br]Only cells present in the grid are reached (see [method get_neighbors]). [param cost] is the
+## movement cost of entering a cell, [code]func(cell: Vector2i) -> float[/code]:
+## [constant @GDScript.INF] blocks the cell and 0 is valid. Without [param cost], entering a cell
+## costs 1. [param max_cost] is the budget: a cell is reached if its total cost is lower than or
+## equal to it. [constant @GDScript.INF] means no limit.
+## [br]Use [method reconstruct_path] with [member HexSearchResult.came_from] to get the path to a
+## reached cell.
+## Reports an error and blocks the cell if its cost is negative. Reports an error and returns an
+## empty result if [param start] is missing from the grid or if [param max_cost] is negative.
+func dijkstra(
+	start: Vector2i, cost: Callable = Callable(), max_cost: float = INF
+) -> HexSearchResult:
+	var result: HexSearchResult = HexSearchResult.new()
+
+	if not has_cell(start):
+		push_error("HexGrid.dijkstra : Start position %s is missing from grid." % start)
+		return result
+
+	if max_cost < 0:
+		push_error("HexGrid.dijkstra : Max cost %s can't be negative" % max_cost)
+		return result
+
+	var border: Array[Vector2i] = [start]
+	result.came_from[start] = start
+	result.cost_so_far[start] = 0
+
+	while not border.is_empty():
+		# Find the border cell with the lowest cost so far: it is the next cell to explore.
+		var best_index: int = 0
+		for i in range(1, border.size()):
+			if result.cost_so_far[border[i]] < result.cost_so_far[border[best_index]]:
+				best_index = i
+
+		# Remove the cell from the border and evaluate its neighbors.
+		var current_cell: Vector2i = border[best_index]
+		border.remove_at(best_index)
+
+		var neighbors: Array[Vector2i] = get_neighbors(current_cell)
+
+		for neighbor in neighbors:
+			if result.is_in_error.has(neighbor):
+				continue
+
+			# Find the cost of entering the neighbor: a negative cost or INF blocks it.
+			var entry_cost: float = cost.call(neighbor) if cost.is_valid() else 1.0
+			if entry_cost < 0:
+				push_error("HexGrid.dijkstra : Cell %s has a negative cost" % neighbor)
+				result.is_in_error.push_back(neighbor)
+				continue
+
+			if entry_cost == INF:
+				continue
+
+			# Find the total cost of the neighbor through this cell, and skip it over the budget.
+			var new_cost: float = result.cost_so_far[current_cell] + entry_cost
+			if new_cost > max_cost:
+				continue
+
+			# Keep this path if the neighbor was not reached yet, or if this path is cheaper.
+			if not result.cost_so_far.has(neighbor) or new_cost < result.cost_so_far[neighbor]:
+				result.cost_so_far[neighbor] = new_cost
+				result.came_from[neighbor] = current_cell
+
+				# Add the neighbor to the border, to explore it later.
+				if not border.has(neighbor):
+					border.push_front(neighbor)
+	return result
