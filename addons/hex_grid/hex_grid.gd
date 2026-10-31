@@ -227,3 +227,59 @@ func dijkstra(
 				if not border.has(neighbor):
 					border.push_front(neighbor)
 	return result
+
+
+## Explores the grid from [param start] towards [param goal], closest cells to [param goal] first
+## (greedy best-first search), and returns [code]came_from[/code]: each seen cell, mapped to the
+## cell it was reached from. [param start] is mapped to itself. The search stops as soon as
+## [param goal] is explored: it is fast, but the path is neither the shortest nor the cheapest for
+## sure. Use [method a_star] for the cheapest path.
+## [br]Only cells present in the grid are reached (see [method get_neighbors]). [param cost] is the
+## movement cost of entering a cell, [code]func(cell: Vector2i) -> float[/code]: here only
+## [constant @GDScript.INF] matters, it blocks the cell. Without [param cost], every present cell
+## can be entered.
+## [br]Use [method reconstruct_path] to get the path to [param goal]: it is empty if [param goal]
+## was not reached.
+## Reports an error and returns an empty dictionary if [param start] or [param goal] is missing from
+## the grid.
+func greedy_best_first_search(
+	start: Vector2i, goal: Vector2i, cost: Callable = Callable()
+) -> Dictionary[Vector2i, Vector2i]:
+	if not has_cell(start):
+		push_error(
+			"HexGrid.greedy_best_first_search : Start position %s is missing from grid." % start
+		)
+		return {}
+
+	if not has_cell(goal):
+		push_error(
+			"HexGrid.greedy_best_first_search : Goal position %s is missing from grid." % goal
+		)
+		return {}
+
+	var border: Array[Vector2i] = [start]
+	var came_from: Dictionary[Vector2i, Vector2i] = {start: start}
+
+	while not border.is_empty():
+		# Find the border cell closest to the goal: it is the next cell to explore.
+		var best_index: int = 0
+		for i in range(1, border.size()):
+			if HexCoords.distance(border[i], goal) < HexCoords.distance(border[best_index], goal):
+				best_index = i
+
+		# Remove the cell from the border and evaluate its neighbors.
+		var current_cell: Vector2i = border[best_index]
+		border.remove_at(best_index)
+
+		if current_cell == goal:
+			return came_from
+
+		for neighbor in get_neighbors(current_cell):
+			# Skip the cells already seen and the blocked cells.
+			if came_from.has(neighbor) or (cost.is_valid() and cost.call(neighbor) == INF):
+				continue
+
+			came_from[neighbor] = current_cell
+			border.push_front(neighbor)
+
+	return came_from
