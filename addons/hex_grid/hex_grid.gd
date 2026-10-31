@@ -283,3 +283,85 @@ func greedy_best_first_search(
 			border.push_front(neighbor)
 
 	return came_from
+
+
+## Finds the cheapest path from [param start] to [param goal] (A* algorithm) and returns a
+## [HexSearchResult]: each seen cell, with the cell it was reached from and its total cost from
+## [param start]. [param start] costs 0 and is mapped to itself. Cells are explored by lowest total
+## cost plus distance to [param goal], and the search stops as soon as [param goal] is explored:
+## [member HexSearchResult.cost_so_far] of [param goal] is the cost of the path.
+## [br]Only cells present in the grid are reached (see [method get_neighbors]). [param cost] is the
+## movement cost of entering a cell, [code]func(cell: Vector2i) -> float[/code]:
+## [constant @GDScript.INF] blocks the cell. Without [param cost], entering a cell costs 1.
+## [br][b]Note:[/b] the path is the cheapest only if entering any cell costs at least 1. A lower
+## cost is accepted, but the path may not be the cheapest: use [method dijkstra] in that case.
+## [br]Use [method reconstruct_path] with [member HexSearchResult.came_from] to get the path to
+## [param goal]: it is empty if [param goal] was not reached.
+## Reports an error once for each cell with a negative cost, blocks it and lists it in
+## [member HexSearchResult.is_in_error]. Reports an error and returns an empty result if
+## [param start] or [param goal] is missing from the grid.
+func a_star(start: Vector2i, goal: Vector2i, cost: Callable = Callable()) -> HexSearchResult:
+	var result: HexSearchResult = HexSearchResult.new()
+
+	if not has_cell(start):
+		push_error("HexGrid.a_star : Start position %s is missing from grid." % start)
+		return result
+
+	if not has_cell(goal):
+		push_error("HexGrid.a_star : Goal position %s is missing from grid." % goal)
+		return result
+
+	var border: Array[Vector2i] = [start]
+	result.came_from[start] = start
+	result.cost_so_far[start] = 0
+
+	while not border.is_empty():
+		# Find the border cell with the lowest cost so far plus distance to the goal: it is the
+		# next cell to explore.
+		var best: int = 0
+		var best_priority: float = (
+			result.cost_so_far[border[best]] + HexCoords.distance(border[best], goal)
+		)
+		for i in range(1, border.size()):
+			var priority: float = (
+				result.cost_so_far[border[i]] + HexCoords.distance(border[i], goal)
+			)
+
+			if priority < best_priority:
+				best_priority = priority
+				best = i
+
+		# Remove the cell from the border and evaluate its neighbors.
+		var current_cell: Vector2i = border[best]
+		border.remove_at(best)
+		if current_cell == goal:
+			return result
+
+		var neighbors: Array[Vector2i] = get_neighbors(current_cell)
+
+		for neighbor in neighbors:
+			if result.is_in_error.has(neighbor):
+				continue
+
+			# Find the cost of entering the neighbor: a negative cost or INF blocks it.
+			var entry_cost: float = cost.call(neighbor) if cost.is_valid() else 1.0
+			if entry_cost < 0:
+				push_error("HexGrid.a_star : Cell %s has a negative cost" % neighbor)
+				result.is_in_error.push_back(neighbor)
+				continue
+
+			if entry_cost == INF:
+				continue
+
+			# Find the total cost of the neighbor through this cell.
+			var new_cost: float = result.cost_so_far[current_cell] + entry_cost
+
+			# Keep this path if the neighbor was not reached yet, or if this path is cheaper.
+			if not result.cost_so_far.has(neighbor) or new_cost < result.cost_so_far[neighbor]:
+				result.cost_so_far[neighbor] = new_cost
+				result.came_from[neighbor] = current_cell
+
+				# Add the neighbor to the border, to explore it later.
+				if not border.has(neighbor):
+					border.push_front(neighbor)
+	return result
