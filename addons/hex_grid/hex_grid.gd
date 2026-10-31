@@ -166,8 +166,9 @@ static func reconstruct_path(
 ## equal to it. [constant @GDScript.INF] means no limit.
 ## [br]Use [method reconstruct_path] with [member HexSearchResult.came_from] to get the path to a
 ## reached cell.
-## Reports an error and blocks the cell if its cost is negative. Reports an error and returns an
-## empty result if [param start] is missing from the grid or if [param max_cost] is negative.
+## Reports an error once for each cell with a negative cost, blocks it and lists it in
+## [member HexSearchResult.is_in_error]. Reports an error and returns an empty result if
+## [param start] is missing from the grid or if [param max_cost] is negative.
 func dijkstra(
 	start: Vector2i, cost: Callable = Callable(), max_cost: float = INF
 ) -> HexSearchResult:
