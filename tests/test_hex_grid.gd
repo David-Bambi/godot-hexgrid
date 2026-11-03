@@ -3,7 +3,7 @@ extends GutTest
 var grid: HexGrid
 
 
-class Terrain:
+class TerrainTest:
 	pass
 
 
@@ -15,7 +15,7 @@ var grid_cell: Array = (
 			[Vector2i(1, 5), 5],
 			[Vector2i(-2, 2), "A"],
 			[Vector2i(0, 0), 0],
-			[Vector2i(-6, -7), Terrain.new()],
+			[Vector2i(-6, -7), TerrainTest.new()],
 			[Vector2i(4, 1), 0.0],
 			[Vector2i(7, -1), "Test"],
 			[Vector2i(-1, -3), Resource.new()],
@@ -111,7 +111,7 @@ class TestFilledGrid:
 		Vector2i(1, 5): 5,
 		Vector2i(-2, 2): "A",
 		Vector2i(0, 0): 0,
-		Vector2i(-6, -7): Terrain.new(),
+		Vector2i(-6, -7): TerrainTest.new(),
 		Vector2i(4, 1): 0.0,
 		Vector2i(7, -1): "Test",
 		Vector2i(-1, -3): Resource.new()
