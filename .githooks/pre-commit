@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Lance ./run_test.sh (gdlint, gdformat --check, tests GUT) avant chaque commit et bloque le
+# commit si une étape échoue.
+# Activer une fois par clone : git config core.hooksPath .githooks
+# Passer outre exceptionnellement : git commit --no-verify
+#
+# Les tests portent sur les fichiers du dossier de travail, y compris les modifications pas encore
+# ajoutées au commit.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+
+echo "pre-commit : ./run_test.sh..."
+if ./run_test.sh > "$log" 2>&1; then
+	echo "pre-commit : tout passe."
+	exit 0
+fi
+
+cat "$log"
+echo
+echo "pre-commit : échec, commit annulé. (git commit --no-verify pour passer outre)"
+exit 1
