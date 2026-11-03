@@ -1,3 +1,4 @@
+@icon("res://addons/hex_grid/icon.svg")
 class_name HexLayout
 extends Resource
 
