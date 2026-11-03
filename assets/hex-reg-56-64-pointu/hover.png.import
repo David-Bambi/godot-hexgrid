@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkbn44pfin2lu"
-path="res://.godot/imported/water.png-60eb5d11192d61f791951f83acef7554.ctex"
+uid="uid://cs7quyny3erhb"
+path="res://.godot/imported/hover.png-56414088553400faee08758aed1e1f6f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/water.png"
-dest_files=["res://.godot/imported/water.png-60eb5d11192d61f791951f83acef7554.ctex"]
+source_file="res://assets/hex-reg-56-64-pointu/hover.png"
+dest_files=["res://.godot/imported/hover.png-56414088553400faee08758aed1e1f6f.ctex"]
 
 [params]
 

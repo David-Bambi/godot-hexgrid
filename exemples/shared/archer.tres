@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="UnitType" load_steps=3 format=3 uid="uid://rcqwiul83ldv"]
+
+[ext_resource type="Script" uid="uid://tya1wclcuycw" path="res://exemples/shared/unit_type.gd" id="1_thba5"]
+[ext_resource type="Texture2D" uid="uid://b8cl4ccpo11s3" path="res://assets/units/unit_archer.png" id="2_tbnd1"]
+
+[resource]
+script = ExtResource("1_thba5")
+display_name = "archer"
+texture = ExtResource("2_tbnd1")
+unit_move = 8
+unit_range = 4

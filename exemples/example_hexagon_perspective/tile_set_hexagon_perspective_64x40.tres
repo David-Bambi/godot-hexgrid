@@ -1,0 +1,95 @@
+[gd_resource type="TileSet" load_steps=23 format=3 uid="uid://c6rni03kr8fp4"]
+
+[ext_resource type="Texture2D" uid="uid://gddjfaes0uci" path="res://assets/hex-persp-64-40-plat/forest.png" id="1_symvq"]
+[ext_resource type="Texture2D" uid="uid://bwvn1o2gmylfa" path="res://assets/hex-persp-64-40-plat/grass.png" id="2_kk6rl"]
+[ext_resource type="Texture2D" uid="uid://dgtaql1t17qxo" path="res://assets/hex-persp-64-40-plat/water.png" id="3_ybckq"]
+[ext_resource type="Texture2D" uid="uid://st6l2qke3p8t" path="res://assets/hex-persp-64-40-plat/hover.png" id="4_get0m"]
+[ext_resource type="Texture2D" uid="uid://cwirvfh0blbt8" path="res://assets/hex-persp-64-40-plat/mountain.png" id="5_0ctik"]
+[ext_resource type="Texture2D" uid="uid://dfl43713i7ol" path="res://assets/hex-persp-64-40-plat/move.png" id="6_x3h8h"]
+[ext_resource type="Texture2D" uid="uid://c2xks8yydtsbn" path="res://assets/hex-persp-64-40-plat/path.png" id="7_gg5j4"]
+[ext_resource type="Texture2D" uid="uid://clldl6dkhkn4" path="res://assets/hex-persp-64-40-plat/range.png" id="8_jsinn"]
+[ext_resource type="Texture2D" uid="uid://cykxfnhfjtwdo" path="res://assets/hex-persp-64-40-plat/rock.png" id="9_owx47"]
+[ext_resource type="Texture2D" uid="uid://c7vehtfwv8oal" path="res://assets/hex-persp-64-40-plat/sand.png" id="10_c555x"]
+[ext_resource type="Texture2D" uid="uid://c5c3qn4qice4y" path="res://assets/hex-persp-64-40-plat/selection.png" id="11_6jgm3"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_b401o"]
+texture = ExtResource("1_symvq")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_lf7gc"]
+texture = ExtResource("2_kk6rl")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_gnsa0"]
+texture = ExtResource("3_ybckq")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ctc5t"]
+texture = ExtResource("4_get0m")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_yuokc"]
+texture = ExtResource("5_0ctik")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ds40v"]
+texture = ExtResource("6_x3h8h")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_c7kr0"]
+texture = ExtResource("7_gg5j4")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_d5oq5"]
+texture = ExtResource("8_jsinn")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4ck0s"]
+texture = ExtResource("9_owx47")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_yejgq"]
+texture = ExtResource("10_c555x")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_g3mvm"]
+texture = ExtResource("11_6jgm3")
+texture_region_size = Vector2i(64, 50)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -5)
+
+[resource]
+tile_shape = 3
+tile_offset_axis = 1
+tile_size = Vector2i(64, 40)
+sources/0 = SubResource("TileSetAtlasSource_b401o")
+sources/1 = SubResource("TileSetAtlasSource_lf7gc")
+sources/2 = SubResource("TileSetAtlasSource_ctc5t")
+sources/3 = SubResource("TileSetAtlasSource_yuokc")
+sources/4 = SubResource("TileSetAtlasSource_ds40v")
+sources/5 = SubResource("TileSetAtlasSource_c7kr0")
+sources/6 = SubResource("TileSetAtlasSource_d5oq5")
+sources/7 = SubResource("TileSetAtlasSource_4ck0s")
+sources/8 = SubResource("TileSetAtlasSource_yejgq")
+sources/9 = SubResource("TileSetAtlasSource_g3mvm")
+sources/10 = SubResource("TileSetAtlasSource_gnsa0")

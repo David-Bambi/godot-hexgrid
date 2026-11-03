@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="Terrain" load_steps=2 format=3 uid="uid://bsqxjitu6rj1t"]
+
+[ext_resource type="Script" uid="uid://cavtaf1308vnr" path="res://exemples/shared/terrain.gd" id="1_j7vm6"]
+
+[resource]
+script = ExtResource("1_j7vm6")
+display_name = "grass"
+metadata/_custom_type_script = "uid://cavtaf1308vnr"

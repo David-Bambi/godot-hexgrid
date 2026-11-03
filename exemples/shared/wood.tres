@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="Terrain" load_steps=2 format=3 uid="uid://dy5w5dmqpnr1u"]
+
+[ext_resource type="Script" uid="uid://cavtaf1308vnr" path="res://exemples/shared/terrain.gd" id="1_quav7"]
+
+[resource]
+script = ExtResource("1_quav7")
+display_name = "wood"
+move_cost = 2.5
+metadata/_custom_type_script = "uid://cavtaf1308vnr"

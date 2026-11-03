@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="Terrain" load_steps=2 format=3 uid="uid://dm5to2ro4en01"]
+
+[ext_resource type="Script" uid="uid://cavtaf1308vnr" path="res://exemples/shared/terrain.gd" id="1_ydf2g"]
+
+[resource]
+script = ExtResource("1_ydf2g")
+display_name = "water"
+walkable = false
+metadata/_custom_type_script = "uid://cavtaf1308vnr"

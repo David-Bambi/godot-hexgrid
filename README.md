@@ -5,7 +5,7 @@ Module godot pour faire la gestion de différentes grilles hexagonales. Le proje
 Ce module devrait contenir
 
 - Scripts pour la grille hexagonale
-- Exemples avec différentes visuels de grille haxagonal.
+- Exemples avec différents visuels de grilles hexagonales.
 - Tests automatiques de la grille
 - Guide d'utilisation 
 - Guide d'utilisation technique
