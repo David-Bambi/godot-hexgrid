@@ -92,6 +92,7 @@ octobre et novembre 2026. Le tableau ci-dessous montre à quel point chaque part
 | Assets graphiques | 🤖 Fait par l'IA | Tuiles, effets et sprites d'unités |
 | Guides et README | 🤖 Fait par l'IA | Écrits par l'IA, relus par moi |
 | Outils (script de test, hook Git) | 🤖 Fait par l'IA | Relus par moi |
+| Versionnement et publications | 🤖 Fait par l'IA | Historique Git, tags, releases GitHub et publication |
 
 ## Licence
 

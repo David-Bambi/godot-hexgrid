@@ -90,6 +90,7 @@ in October and November 2026. The table below shows how much each part relies on
 | Graphic assets | 🤖 AI-generated | Tiles, effects and unit sprites |
 | Guides and README | 🤖 AI-generated | Written by the AI, reviewed by me |
 | Tooling (test script, Git hook) | 🤖 AI-generated | Reviewed by me |
+| Versioning and releases | 🤖 AI-generated | Git history, tags, GitHub releases and publication |
 
 ## License
 
