@@ -1,2 +1,9 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# Godot Asset Library: the downloaded ZIP only contains the module (addons/hex_grid/).
+/** export-ignore
+/addons !export-ignore
+/addons/** !export-ignore
+/addons/gut export-ignore
+/addons/gut/** export-ignore
