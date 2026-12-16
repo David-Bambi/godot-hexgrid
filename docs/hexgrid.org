@@ -7,8 +7,7 @@
 
 * Voir aussi
 - [[id:a8a75fe7-2e68-4dd8-ad3f-99afe102c876][Coordonnées hexagonales]] : la note de savoir général.
-- [[file:/home/david/projets/6_documentation/documents_cpt/godot/godot.cpt][godot]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/grille-hexagonale.cpt][grille-hexagonale]]
+- [[id:d05a605f-2a0b-4f54-8f3b-aacb2ada7fed][Grille hexagonale]]
 
 * Architecture
 :PROPERTIES:
@@ -123,8 +122,7 @@ fonctions statiques de *=HexCoords=*.
 
 *** Contexte
 Une case est repérée par ses
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/axiales.cpt][coordonnées
-axiales]] (q, r), avec =s = -q - r=. Il faut choisir le type qui les porte
+[[id:c366b989-b880-4e1c-a402-065d9751330e][Coordonnées axiales]] (q, r), avec =s = -q - r=. Il faut choisir le type qui les porte
 dans tout le module.
 
 *** Options comparées
@@ -186,7 +184,7 @@ besoin de réglages d'affichage → =HexLayout=.
 
 *** Voir aussi
 - [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/axiales.cpt][axiales]]
+- [[id:c366b989-b880-4e1c-a402-065d9751330e][Coordonnées axiales]]
 
 ** HexLayout, la conversion case ↔ pixel
 :PROPERTIES:
@@ -235,8 +233,7 @@ coordonnée]], ces fonctions ne vont pas dans =HexCoords=. Les tuiles peuvent
 - Comparer des =Vector2= avec =assert_almost_eq= dans les tests (calculs en
   =float=).
 - Formules : fiches
-  [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/orientation/orientation.cpt][Orientation
-  et pixels]].
+  [[id:d9090b36-b9b2-4fda-acb5-a573d2845d01][Orientation et pixels]].
 
 *** Alternatives écartées
 - *=RefCounted=* : pas réglable dans l'inspecteur, pas de =.tres= à partager.
@@ -249,7 +246,7 @@ coordonnée]], ces fonctions ne vont pas dans =HexCoords=. Les tuiles peuvent
 - [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
 - [[id:3e40d0c3-ebe0-4974-bcb8-6c46f32224a8][La logique ne dépend pas du visuel]]
 - [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le TileMapLayer]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/orientation/orientation.cpt][orientation]]
+- [[id:d9090b36-b9b2-4fda-acb5-a573d2845d01][Orientation et pixels]]
 
 ** Une donnée quelconque par case
 :PROPERTIES:
@@ -473,7 +470,7 @@ ce qui entre dans t-eo1.
 - [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][HexGrid est la source de vérité]]
 - [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
 - [[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout, la conversion case ↔ pixel]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/stockage/stockage.cpt][stockage]]
+- [[id:89279f28-d525-49b6-8f82-f84485637dda][Stockage]]
 
 ** HexGrid, les signaux de changement
 :PROPERTIES:
@@ -586,10 +583,10 @@ Avec =watch_signals(grid)=, =assert_signal_emitted_with_parameters=,
 La tâche t-htg demande toutes les cases à N pas ou moins (portée), les cases à
 exactement N pas (anneau) et le parcours en spirale. Les algorithmes sont
 décrits dans les fiches de cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/portee/portee.cpt][Portée]],
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/anneau/anneau.cpt][Anneau]]
+[[id:0af4fa41-5406-4d40-a848-9c702106f73a][Portée]],
+[[id:32999717-bd09-4c1f-b912-b059d92475df][Anneau]]
 et
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/spirale/spirale.cpt][Spirale]].
+[[id:186417de-f5e3-4aa0-aa43-c94d0d3dd304][Spirale]].
 Il reste à choisir où les placer, leurs noms, l'ordre des cases et les cas
 limites.
 
@@ -653,9 +650,9 @@ limites.
 *** Voir aussi
 - [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
 - [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/portee/portee.cpt][portee]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/anneau/anneau.cpt][anneau]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/spirale/spirale.cpt][spirale]]
+- [[id:0af4fa41-5406-4d40-a848-9c702106f73a][Portée]]
+- [[id:32999717-bd09-4c1f-b912-b059d92475df][Anneau]]
+- [[id:186417de-f5e3-4aa0-aa43-c94d0d3dd304][Spirale]]
 
 ** HexCoords, ligne entre deux cases
 :PROPERTIES:
@@ -670,7 +667,7 @@ extrémités incluses, avec un décalage =1e-6= pour les points sur une arête.
 La tâche t-kw7 demande la liste des cases traversées entre deux cases
 (interpolation + arrondi cubique). L'algorithme est décrit dans la fiche de
 cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/ligne/ligne.cpt][Ligne]].
+[[id:1c4d4e5d-6b9e-4a55-b35b-7b12502ac995][Ligne]].
 L'arrondi existe déjà : =HexCoords.cube_round=
 ([[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout]], t-oyh). Il reste à choisir le nom, les
 extrémités et les cas limites.
@@ -737,8 +734,8 @@ static func line(origin: Vector2i, destination: Vector2i) -> Array[Vector2i]
 - [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
 - [[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout, la conversion case ↔ pixel]]
 - [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][HexCoords, portée, anneau et spirale]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/ligne/ligne.cpt][ligne]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/arrondi/arrondi.cpt][arrondi]]
+- [[id:1c4d4e5d-6b9e-4a55-b35b-7b12502ac995][Ligne]]
+- [[id:3d90e626-52ce-4fcc-946f-2ce7bba5c830][Arrondi cubique]]
 
 ** HexCoords, formes de carte
 :PROPERTIES:
@@ -754,8 +751,7 @@ documenté.
 La tâche t-ynt demande les formes de carte courantes, en géométrie pure : le
 jeu remplit la grille avec une boucle =for= sur la liste renvoyée. Les boucles
 sont décrites dans les fiches de cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/stockage/formes/formes.cpt][Formes
-de carte]]. L'hexagone de rayon N existe déjà : =cells_in_range(center, N)=
+[[id:227deba6-3b7b-46ea-9ad9-424371974e0d][Formes de carte]]. L'hexagone de rayon N existe déjà : =cells_in_range(center, N)=
 ([[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][portée, anneau et spirale]]). Il reste à
 choisir les noms, les paramètres, l'ordre des cases et les cas limites.
 
@@ -840,7 +836,7 @@ choisir les noms, les paramètres, l'ordre des cases et les cas limites.
 - [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
 - [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][HexCoords, portée, anneau et spirale]]
 - [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/stockage/formes/formes.cpt][formes]]
+- [[id:227deba6-3b7b-46ea-9ad9-424371974e0d][Formes de carte]]
 
 ** HexGrid, parcours en largeur
 :PROPERTIES:
@@ -856,8 +852,7 @@ atteignable (t-y5m).
 La tâche t-y5m demande la zone atteignable avec un coût de déplacement : c'est
 Dijkstra. David implémente les algorithmes un par un, en commençant par le
 parcours en largeur (coût 1 partout), décrit dans la ville de cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/largeur/largeur.cpt][Parcours
-en largeur]]. Il servira de base à Dijkstra puis à A* (t-d59).
+[[id:419689b9-ff30-4423-b075-bdf483eb4d4b][Parcours en largeur]]. Il servira de base à Dijkstra puis à A* (t-d59).
 
 *** Décision
 - Deux méthodes de =HexGrid= :
@@ -882,8 +877,7 @@ static func reconstruct_path(came_from: Dictionary[Vector2i, Vector2i], destinat
   pour les trois algorithmes.
 - =max_steps= : nombre de pas maximal. =-1= (par défaut) : pas de limite,
   toute la zone accessible. Avec une limite : la
-  [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/deplacement.cpt][zone
-  de déplacement]].
+  [[id:e88b41d9-a0c8-4afd-8c3c-ce7a0c2fb44e][Zone de déplacement]].
 - Le départ est toujours dans le résultat, même si sa propre case serait
   infranchissable (l'unité y est déjà).
 - =reconstruct_path= : la liste de =start= à =destination=, extrémités
@@ -949,8 +943,8 @@ Carte de la ville de cours : =HexCoords.cells_in_range((0, 0), 3)=, murs
 - [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
 - [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
 - [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/largeur/largeur.cpt][largeur]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/chemin.cpt][chemin]]
+- [[id:419689b9-ff30-4423-b075-bdf483eb4d4b][Parcours en largeur]]
+- [[id:50fba9b7-de4d-40b6-865c-fa95800dd8f8][Reconstruire le chemin]]
 
 ** HexGrid, Dijkstra et zone atteignable
 :PROPERTIES:
@@ -968,7 +962,7 @@ selon le coût de chaque case et les obstacles. Le
 [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][parcours en largeur]] est fait : il
 compte des pas, pas des coûts. Dijkstra le prolonge avec trois changements
 (ville de cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][Dijkstra]])
+[[id:ea106bf7-7247-4d76-be3e-6cd9b563cbd0][Dijkstra]])
 : =cost_so_far= au lieu des pas, une file de priorité au lieu d'une file, et
 la mise à jour d'une case quand un chemin moins cher est trouvé.
 
@@ -1037,7 +1031,7 @@ var is_in_error: Array[Vector2i] = []
 
 *** Tests prévus
 Carte de la ville de cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][Dijkstra]]
+[[id:ea106bf7-7247-4d76-be3e-6cd9b563cbd0][Dijkstra]]
 : =HexCoords.cells_in_range((0, 0), 3)=, murs =(+1, -2)=, =(+1, -1)=,
 =(+1, 0)=, =(0, +1)=, =(-1, +2)= (coût =INF=), forêts =(+1, +1)=, =(+2, 0)=,
 =(+2, +1)= (coût 3), ailleurs 1, départ =(-3, +2)=.
@@ -1079,7 +1073,7 @@ Carte de la ville de cours
 - [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][HexGrid, parcours en largeur]]
 - [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
 - [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][dijkstra]]
+- [[id:ea106bf7-7247-4d76-be3e-6cd9b563cbd0][Dijkstra]]
 
 ** HexGrid, glouton et A*
 :PROPERTIES:
@@ -1095,9 +1089,9 @@ cher entre deux cases (t-d59).
 La tâche t-d59 demande le chemin le moins coûteux entre deux cases, avec coût
 par case et obstacles. Le [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][parcours en
 largeur]] et [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][Dijkstra]] sont faits. Le
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/glouton/glouton.cpt][glouton]]
+[[id:ce822044-674b-4158-b360-5c0fef10ad2a][Meilleur d'abord glouton]]
 et
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/a-etoile/a-etoile.cpt][A*]]
+[[id:5de6123b-42d1-4dea-bd63-7d8d4aa9f25e][A*]]
 se font ensemble : les deux ont une arrivée, une heuristique et un arrêt
 anticipé. A* est la tâche ; le glouton est une étape vers lui.
 
@@ -1162,7 +1156,7 @@ func a_star(start: Vector2i, goal: Vector2i, cost: Callable = Callable()) -> Hex
 
 *** Tests prévus
 Carte de la ville de cours
-[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][Dijkstra]],
+[[id:ea106bf7-7247-4d76-be3e-6cd9b563cbd0][Dijkstra]],
 comme pour =dijkstra= : mêmes murs, forêts à 3, départ =(-3, +2)=, arrivée
 =(+3, -1)=. Valeurs vérifiées avec 3000 ordres de file différents pour les
 égalités.
@@ -1210,8 +1204,8 @@ A* (=tests/test_hex_a_star.gd=) :
 - [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][HexGrid, Dijkstra et zone atteignable]]
 - [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
 - [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/glouton/glouton.cpt][glouton]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/a-etoile/a-etoile.cpt][a-etoile]]
+- [[id:ce822044-674b-4158-b360-5c0fef10ad2a][Meilleur d'abord glouton]]
+- [[id:5de6123b-42d1-4dea-bd63-7d8d4aa9f25e][A*]]
 
 ** Les terrains sont des Resource du jeu
 :PROPERTIES:
@@ -1290,7 +1284,7 @@ Après le chargement, les deux chemins sont identiques.
 *** Voir aussi
 - [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
 - [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le TileMapLayer]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/godot/catalogue/2d/tilemaplayer/tileset.cpt][tileset]]
+- [[id:bc556a2f-923a-42f6-871a-06db7f9dbc90][TileSet]]
 
 ** La vue peint le TileMapLayer
 :PROPERTIES:
@@ -1323,8 +1317,7 @@ Il faut afficher la grille sans que la logique connaisse le =TileMapLayer=.
 *** Conséquences
 - Avec un layout *Stacked*, la vue convertit axiales → décalées (formules de
   la fiche
-  [[file:/home/david/projets/6_documentation/documents_cpt/godot/catalogue/2d/tilemaplayer/coordonnees-hexagonales/coordonnees-hexagonales.cpt][Coordonnées
-  hexagonales]]).
+  [[id:e664493f-c3b6-4298-bd39-0ec56686ed38][Coordonnées hexagonales]]).
 - Le clic souris passe par =local_to_map()= côté vue, puis la vue interroge la
   grille.
 - Attention à l'ordre de =get_surrounding_cells()= (sens horaire), différent
@@ -1333,7 +1326,7 @@ Il faut afficher la grille sans que la logique connaisse le =TileMapLayer=.
 *** Voir aussi
 - [[id:3e40d0c3-ebe0-4974-bcb8-6c46f32224a8][La logique ne dépend pas du visuel]]
 - [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][HexGrid est la source de vérité]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/godot/catalogue/2d/tilemaplayer/coordonnees-hexagonales/coordonnees-hexagonales.cpt][coordonnees-hexagonales]]
+- [[id:e664493f-c3b6-4298-bd39-0ec56686ed38][Coordonnées hexagonales]]
 
 ** Le coût de déplacement est un Callable
 :PROPERTIES:
@@ -1376,4 +1369,4 @@ var zone := grille.zone_atteignable(depart, 6, func(coords: Vector2i) -> float:
 *** Voir aussi
 - [[id:cce6ca89-0476-461b-95e2-a1d68b716776][Les terrains sont des Resource du jeu]]
 - [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
-- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/deplacement.cpt][deplacement]]
+- [[id:e88b41d9-a0c8-4afd-8c3c-ce7a0c2fb44e][Zone de déplacement]]
