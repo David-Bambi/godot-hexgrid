@@ -1,0 +1,1379 @@
+:PROPERTIES:
+:ID:       a861cb3c-e4a4-444c-b81b-89194d3ea837
+:END:
+#+title: HexGrid
+#+filetags: :godot:hexgrid:
+
+
+* Voir aussi
+- [[id:a8a75fe7-2e68-4dd8-ad3f-99afe102c876][Coordonnées hexagonales]] : la note de savoir général.
+- [[file:/home/david/projets/6_documentation/documents_cpt/godot/godot.cpt][godot]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/grille-hexagonale.cpt][grille-hexagonale]]
+
+* Architecture
+:PROPERTIES:
+:ID:       4fc703cc-95d1-43b5-97fd-ee3ae8edccfc
+:END:
+Les *décisions d'architecture* du module, une fiche par décision : comment la
+grille, les données d'un jeu et le visuel se branchent.
+
+Chaque fiche suit le même plan que celles de MotionModels : *statut*,
+contexte, décision, raisons, conséquences, alternatives écartées. Une décision
+adoptée ne se change pas en silence : on met à jour sa fiche.
+
+Statuts : ✅ adoptée par David · 💡 proposée par Claude, en attente de
+décision · ❓ à trancher, plusieurs options comparées.
+
+** Vue d'ensemble
+Exemple : la case =(1, 2)= est de l'*eau peu profonde*.
+
+#+begin_example
+  Jeu                                  Module HexGrid
+ ┌───────────────────────┐          ┌──────────────────────────┐
+ │ Terrain (Resource)    │          │ HexGrid                  │
+ │  eau_peu_profonde.tres│◄─stocké──│  (1, 2) → donnée          │
+ │  cout = 2             │   dans   │  signal cell_changed      │
+ │  franchissable = true │          │  voisins, zone, A*...     │
+ │  tuile = (3, 0)       │          └────────────┬─────────────┘
+ └───────────┬───────────┘                       │ signal
+             │                                   ▼
+             │                       ┌──────────────────────────┐
+             └──────lu par──────────►│ Vue                      │
+                                     │  écoute HexGrid          │
+                                     │  TileMapLayer.set_cell() │
+                                     └──────────────────────────┘
+#+end_example
+
+- *HexGrid* (module) : coordonnées, stockage d'une donnée par case,
+  algorithmes. Ne connaît ni l'eau ni le =TileMapLayer=.
+- *Terrain* (jeu) : ce qu'est une case pour ce jeu-là.
+- *Vue* (jeu ou exemple) : traduit l'état de la grille en tuiles.
+
+** Décisions
+| Décision                                                               | Statut     | Tâche        |
+|------------------------------------------------------------------------+------------+--------------|
+| [[id:3e40d0c3-ebe0-4974-bcb8-6c46f32224a8][La logique ne dépend pas du visuel]]   | ✅ Adoptée | ---          |
+| [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]                    | ✅ Adoptée | t-0av        |
+| [[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout, la conversion case ↔ pixel]]         | ✅ Adoptée | t-oyh        |
+| [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]        | ✅ Adoptée | t-eo1, t-b7c |
+| [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]                   | ✅ Adoptée | t-eo1        |
+| [[id:b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8][HexGrid, les signaux de changement]]      | ✅ Adoptée | t-b7c        |
+| [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][HexCoords, portée, anneau et spirale]]   | ✅ Adoptée | t-htg        |
+| [[id:094f768d-a073-4573-9244-1f4e6ad9bc5d][HexCoords, ligne entre deux cases]]       | ✅ Adoptée | t-kw7        |
+| [[id:8f47ce63-344a-4dd1-bd5d-5bc0f54f9845][HexCoords, formes de carte]]             | ✅ Adoptée | t-ynt        |
+| [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][HexGrid, parcours en largeur]]   | ✅ Adoptée | t-y5m        |
+| [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][HexGrid, Dijkstra et zone atteignable]]  | ✅ Adoptée | t-y5m        |
+| [[id:0f0a402e-e7ff-4d4c-85d1-1545a55d7f2f][HexGrid, glouton et A*]]         | ✅ Adoptée | t-d59        |
+| [[id:cce6ca89-0476-461b-95e2-a1d68b716776][Les terrains sont des =Resource= du jeu]] | ✅ Adoptée | 0.3.0        |
+| [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][HexGrid est la source de vérité]]         | ✅ Adoptée | t-eo1        |
+| [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le =TileMapLayer=]]          | ✅ Adoptée | t-zxv, t-kfe |
+| [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un =Callable=]]   | ✅ Adoptée | t-y5m, t-d59 |
+
+** Par où commencer
+- Avant t-0av → *Type de la coordonnée* : =Vector2i=.
+- Avant la 0.2.0 → *Une donnée quelconque par case*, *Source de vérité*, *Coût
+  =Callable=*.
+
+** Voir aussi
+- [[id:a861cb3c-e4a4-444c-b81b-89194d3ea837][HexGrid]]
+
+** La logique ne dépend pas du visuel
+:PROPERTIES:
+:ID:       3e40d0c3-ebe0-4974-bcb8-6c46f32224a8
+:END:
+✅ Les scripts de grille ne dépendent d'aucun =TileMapLayer= ni d'aucun rendu
+: les visuels consomment la logique, jamais l'inverse.
+
+*Statut* : ✅ Adoptée (principe du module, README).
+
+*** Contexte
+Une grille hexagonale peut s'afficher avec un =TileMapLayer=, des =Polygon2D=,
+un =_draw()=, de la 3D... ou ne pas s'afficher du tout (serveur, tests, IA).
+
+*** Décision
+- Les scripts du module n'utilisent *aucun nœud de rendu* et n'en importent
+  aucun.
+- Les visuels (exemples, jeux) *lisent* la grille et *écoutent* ses signaux.
+- Les conversions case ↔ pixel du module sont de simples calculs, sans
+  =TileMapLayer=.
+
+*** Pourquoi
+- Le module se teste en headless, sans scène.
+- Un même jeu peut changer de visuel sans toucher à la logique.
+
+*** Conséquences
+- Il faut une couche *vue* côté jeu : voir [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue
+  peint le =TileMapLayer=]].
+- Les tests peuvent comparer les conversions du module à =map_to_local= de
+  Godot, sans que le module en dépende.
+- Même principe que MotionModels, qui ne dépend pas de HexGrid.
+
+*** Voir aussi
+- [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le TileMapLayer]]
+- [[id:737317a1-b1a7-4563-89b6-34e171f88e8e][Indépendance vis-à-vis de HexGrid (MotionModels)]]
+
+** Type de la coordonnée
+:PROPERTIES:
+:ID:       091066be-f539-4188-b498-9a9d92236914
+:END:
+✅ Adoptée : une case est un *=Vector2i=* (q, r) ; les calculs sont des
+fonctions statiques de *=HexCoords=*.
+
+*Statut* : ✅ Adoptée par David le 2026-10-14 (tâche t-0av).
+
+*** Contexte
+Une case est repérée par ses
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/axiales.cpt][coordonnées
+axiales]] (q, r), avec =s = -q - r=. Il faut choisir le type qui les porte
+dans tout le module.
+
+*** Options comparées
+|                                    | =Vector2i= + fonctions statiques                   | Classe à soi (=RefCounted=)                                                  |
+|------------------------------------+----------------------------------------------------+------------------------------------------------------------------------------|
+| Clé de =Dictionary=                | ✅ comparée par *valeur*                           | ❌ comparée par *identité* : deux objets =(1, 2)= sont deux clés différentes |
+| =+=, =-=, =*=                      | ✅ natifs                                          | ❌ pas de surcharge d'opérateurs en GDScript : =a.ajouter(b)=                |
+| Coût                               | ✅ valeur, aucune allocation                       | ⚠️ un objet par coordonnée                                                    |
+| =TileMapLayer= (Stairs Right/Down) | ✅ même type que =set_cell()=                      | ⚠️ conversion à chaque appel                                                  |
+| =s=, distance, voisins             | ⚠️ fonctions statiques : =HexCoords.distance(a, b)= | ✅ méthodes : =a.distance(b)=                                                |
+| Clarté du type                     | ⚠️ rien ne distingue une axiale d'une décalée       | ✅ le type dit ce que c'est                                                  |
+
+*** Décision
+=Vector2i= avec une classe utilitaire de fonctions statiques. Les deux
+premières lignes du tableau ont pesé le plus : la grille de la 0.2.0 sera un
+=Dictionary= indexé par case, et une classe obligerait à convertir chaque clé.
+
+Pour la clarté, nommer les paramètres (=axiale: Vector2i=) et convertir les
+coordonnées décalées dès l'entrée dans le module.
+
+*** La classe =HexCoords=
+Décidé par David le 2026-10-16 : =class_name HexCoords=, fichier
+=hex_coords.gd=, noms de fonctions en *anglais* (comme MotionModels et l'API
+de Godot). Commentaires de documentation (=##=) en *anglais* aussi, passés du
+français à l'anglais le 2026-10-16.
+
+#+begin_quote
+=HexCoords= effectue des calculs géométriques sur des coordonnées axiales
+(=Vector2i=), sans état, sans grille et sans visuel.
+#+end_quote
+
+=HexGrid= utilise =HexCoords=, jamais l'inverse.
+
+Pas de fonction =get_s()= (décidé par David le 2026-10-16) : quand =s= est
+utile, on l'obtient avec =to_cube(case).z=. À ajouter seulement si un code en
+a vraiment besoin.
+
+Conversions décalées ↔ axiales (décidé par David le 2026-10-16, t-4jq) : deux
+fonctions, =to_offset= et =from_offset=, avec la variante en paramètre via un
+=enum OffsetLayout { ODD_R, EVEN_R, ODD_Q, EVEN_Q }=, plutôt que huit
+fonctions (une par sens et par variante). Un seul réglage à stocker pour la
+vue et pour =HexLayout=.
+
+| Dans =HexCoords=                                                                                                                                           | Ailleurs                                                                                |
+|------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------|
+| =s=, cubiques ↔ axiales (t-0av)                                                                                                                            | Données par case → =HexGrid= (t-eo1)                                                    |
+| Distance (t-9ph)                                                                                                                                           | Case existante ou bloquée → =HexGrid=                                                   |
+| Voisins, directions (t-ql0)                                                                                                                                | Zone atteignable, A* → =HexGrid= (t-y5m, t-d59)                                         |
+| Décalées ↔ axiales (t-4jq), arrondi cubique (t-oyh)                                                                                                        | Case ↔ pixel, avec orientation et taille → [[id:6854ef20-c35d-417e-9816-5c2810250abb][=HexLayout=]] (t-oyh) |
+| Ligne, portée, anneau, spirale, rotation (t-kw7 : [[id:094f768d-a073-4573-9244-1f4e6ad9bc5d][ligne]], t-htg : [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][portée, anneau et spirale]]) | Affichage → la vue                                                                      |
+
+Règle pour les cas futurs : la fonction n'a besoin que de coordonnées →
+=HexCoords= ; elle doit savoir quelles cases existent → =HexGrid= ; elle a
+besoin de réglages d'affichage → =HexLayout=.
+
+*** Alternatives écartées
+- *Classe de coordonnée à soi* (=RefCounted=) : clé de =Dictionary= comparée
+  par identité, pas d'opérateurs, une allocation par case.
+
+*** Voir aussi
+- [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/axiales.cpt][axiales]]
+
+** HexLayout, la conversion case ↔ pixel
+:PROPERTIES:
+:ID:       6854ef20-c35d-417e-9816-5c2810250abb
+:END:
+✅ Une =Resource= *=HexLayout=* (orientation, taille de tuile L × H, origine)
+convertit case ↔ pixel ; l'arrondi cubique est dans =HexCoords=.
+
+*Statut* : ✅ Adoptée par David le 2026-10-17 (tâche t-oyh).
+
+*** Contexte
+Placer une case à l'écran (case → pixel) et trouver la case sous la souris
+(pixel → case) dépend de réglages d'affichage : orientation et taille des
+tuiles. D'après la règle de [[id:091066be-f539-4188-b498-9a9d92236914][Type de la
+coordonnée]], ces fonctions ne vont pas dans =HexCoords=. Les tuiles peuvent
+être écrasées (perspective, carré, pixel art) : largeur et hauteur doivent
+être indépendantes.
+
+*** Décision
+- Classe =HexLayout=, qui hérite de =Resource= :
+  - =orientation= : enum =ORIENTATION { POINTY, FLAT }= ;
+  - =cell_size: Vector2= : largeur L et hauteur H de la tuile, séparées (par
+    défaut =Vector2(56, 64)=, hexagone régulier pointe en haut) ;
+  - =origin: Vector2= (par défaut =Vector2.ZERO=) : pixel du centre de la case
+    =(0, 0)=.
+- Fonctions : =cell_to_pixel(cell) -> Vector2= (centre de la case) et
+  =pixel_to_cell(pixel) -> Vector2i=. Une orientation invalide signale une
+  erreur et renvoie =Vector2.ZERO= ou =Vector2i.ZERO=.
+- L'*arrondi cubique* va dans =HexCoords= :
+  =HexCoords.cube_round(fractional: Vector2) -> Vector2i=. Il n'a besoin que
+  de coordonnées, et le tracé de ligne (t-kw7) le réutilisera.
+
+*** Pourquoi
+- =Resource= : réglable dans l'inspecteur (=@export=), enregistrable en
+  =.tres=, partagée entre la grille, la vue et les exemples.
+- =origin= : avec =origin = cell_size / 2=, les résultats correspondent à
+  =map_to_local()= d'un =TileMapLayer= (Godot place le *coin* de la case
+  =(0, 0)= sur l'origine du nœud). On peut donc tester =HexLayout= contre
+  Godot.
+- La logique ne dépend toujours pas du visuel : ce sont de simples calculs,
+  sans =TileMapLayer=.
+
+*** Conséquences
+- =pixel_to_cell= calcule des q et r *réels*, puis appelle
+  =HexCoords.cube_round=.
+- Comparer des =Vector2= avec =assert_almost_eq= dans les tests (calculs en
+  =float=).
+- Formules : fiches
+  [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/orientation/orientation.cpt][Orientation
+  et pixels]].
+
+*** Alternatives écartées
+- *=RefCounted=* : pas réglable dans l'inspecteur, pas de =.tres= à partager.
+- *Sans =origin=*, la vue ajoute le décalage : une addition à ne pas oublier
+  dans chaque vue.
+- *Arrondi dans =HexLayout=* : le tracé de ligne en aurait besoin sans avoir
+  de pixels.
+
+*** Voir aussi
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+- [[id:3e40d0c3-ebe0-4974-bcb8-6c46f32224a8][La logique ne dépend pas du visuel]]
+- [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le TileMapLayer]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/orientation/orientation.cpt][orientation]]
+
+** Une donnée quelconque par case
+:PROPERTIES:
+:ID:       77a6d380-0d8f-4395-9de6-d63fe5fd25f6
+:END:
+✅ HexGrid associe à chaque case une donnée dont il ignore le sens, et émet un
+signal quand elle change.
+
+*Statut* : ✅ Adoptée par David le 2026-10-14 (tâches t-eo1 et t-b7c). Type de
+la donnée tranché le 2026-10-19 : =Variant=, sans =null=.
+
+*** Contexte
+Un jeu de stratégie met un terrain dans chaque case, un jeu de gestion un
+bâtiment, un puzzle une couleur. Le module doit servir à tous.
+
+*** Décision
+- HexGrid stocke =case → donnée= dans un =Dictionary[Vector2i, Variant]=
+  indexé par la [[id:091066be-f539-4188-b498-9a9d92236914][coordonnée]] : la donnée peut être
+  de n'importe quel type (=int=, =String=, =Resource=...).
+- *Jamais de =null=* comme donnée : une case est présente avec une vraie
+  valeur, ou absente. =has= est la seule façon de tester l'existence d'une
+  case.
+- Il sait *lire, écrire, effacer, tester et lister* les cases, sans jamais
+  interpréter la donnée.
+- Il émet un *signal* quand une case change. D'abord prévu avec l'ancienne et
+  la nouvelle donnée (=case_modifiee(coords, ancienne, nouvelle)=), puis
+  tranché le 2026-10-21 : =cell_changed(cell)=, la case seule (voir
+  [[id:b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8][HexGrid, les signaux de changement]]).
+- Une case absente du dictionnaire n'existe pas : la forme de la carte est
+  simplement l'ensemble des cases présentes.
+
+*** Pourquoi
+- Le module reste réutilisable : rien de propre à un jeu.
+- Le signal permet à la [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][vue]] et au reste du jeu
+  de réagir sans que HexGrid les connaisse.
+- Le dictionnaire accepte toutes les formes de carte (hexagone, rectangle,
+  île) sans case vide à gérer.
+
+*** Conséquences
+- Le jeu choisit le type de donnée, en général une
+  [[id:cce6ca89-0476-461b-95e2-a1d68b716776][=Resource= de terrain]].
+- Le jeu convertit la donnée lue (=as Terrain=). S'il veut du typage, il
+  ajoute son propre accesseur, par exemple
+  =func terrain(c: Vector2i) -> Terrain: return grille.get_cell(c) as Terrain=.
+- Écrire =null= dans une case : erreur, sans modification (tranché le
+  2026-10-19, voir [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]).
+- Une =Resource= est partagée par référence : modifier =eau.tres= change
+  toutes les cases d'eau. Un état propre à une case (« brûlée ») va dans une
+  autre grille ou dans une donnée composée.
+- Plusieurs informations par case (terrain + unité + brouillard) : plusieurs
+  grilles, ou une donnée composée. À trancher.
+
+*** Alternatives écartées
+- *Classe =Case= avec des champs =terrain=, =unite=...* dans le module :
+  impose un modèle de jeu.
+- *Donnée de type =Resource=* : un peu plus strict (refuse un =int=), mais
+  n'importe quelle =Resource= passe quand même, et le jeu doit faire
+  =as Terrain= dans les deux cas, faute de génériques en GDScript. Oblige
+  chaque jeu à créer une classe même pour une simple couleur, et rend les
+  tests plus lourds. L'argument « modifiable dans l'inspecteur » ne tient pas
+  : la carte se peint dans un =TileMapLayer=
+  ([[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][source de vérité]]).
+- *Tableau 2D* : oblige à une carte rectangulaire et à convertir les
+  coordonnées axiales en indices.
+
+*** Voir aussi
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[id:b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8][HexGrid, les signaux de changement]]
+- [[id:cce6ca89-0476-461b-95e2-a1d68b716776][Les terrains sont des Resource du jeu]]
+- [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][HexGrid est la source de vérité]]
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+
+** HexGrid, le stockage par case
+:PROPERTIES:
+:ID:       098032d7-fb90-427e-9495-9c54b89df5d1
+:END:
+✅ Une =Resource= *=HexGrid=* garde un dictionnaire privé =case → donnée= et
+l'expose par 7 méthodes en =_cell= ; erreur seulement pour une mauvaise
+utilisation de l'API.
+
+*Statut* : ✅ Adoptée par David le 2026-10-19 (tâche t-eo1). Voisins présents
+ajoutés le 2026-10-23 (tâche t-kae).
+
+*** Contexte
+La fiche [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]] fixe
+le principe : un =Dictionary[Vector2i, Variant]=, jamais de =null=. Il reste à
+choisir la classe, les noms des méthodes, le comportement aux cas limites et
+ce qui entre dans t-eo1.
+
+*** Décision
+- Classe =HexGrid=, qui hérite de =Resource=.
+- Stockage privé :
+  =@export_storage var _grid: Dictionary[Vector2i, Variant] = {}=. Il est
+  sauvegardé dans le =.tres= sans apparaître dans l'inspecteur.
+- Méthodes (paramètre =cell= = la coordonnée, =value= = la donnée) :
+
+| Rôle    | Méthode                                                              |
+|---------+----------------------------------------------------------------------|
+| Écrire  | =set_cell(cell: Vector2i, value: Variant) -> void=                   |
+| Lire    | =get_cell(cell: Vector2i, default: Variant = null) -> Variant=       |
+| Tester  | =has_cell(cell: Vector2i) -> bool=                                   |
+| Effacer | =erase_cell(cell: Vector2i) -> bool= (=true= si la case existait)    |
+| Lister  | =get_cells() -> Array[Vector2i]= (une nouvelle liste à chaque appel) |
+| Compter | =get_cell_count() -> int=                                            |
+| Vider   | =clear() -> void=                                                    |
+
+- *Règle des erreurs* : =push_error= pour une mauvaise utilisation de l'API,
+  jamais pour un état normal de la carte.
+  - Lire une case absente est normal : =get_cell= renvoie =default= (=null=
+    par défaut), *sans erreur*.
+  - Écrire =null= est une mauvaise utilisation : =set_cell(c, null)= signale
+    une erreur et *ne change rien*. Seul =null= est refusé : =0=, =""=,
+    =false=, =[]= sont des données valides.
+
+*** Pourquoi
+- =Resource= : tout ce que donne =RefCounted= (pas d'arbre de scène,
+  =HexGrid.new()= dans les tests), plus la sauvegarde =ResourceSaver.save=
+  exigée par la [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][source de vérité]], et le partage
+  par =@export= entre la vue et le jeu. Même choix que
+  [[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout]].
+- Pas de =get= / =set= tout court : ils masqueraient =Object.get= et
+  =Object.set=. Le suffixe =_cell= partout, comme =TileMapLayer=, plutôt qu'un
+  mélange avec =_value=.
+- =default= dans =get_cell=, comme =Dictionary.get= : évite un =has_cell=
+  avant chaque lecture.
+- Lecture silencieuse : au bord de la carte, lire un voisin absent arrive à
+  chaque boucle. Comme =null= n'est jamais stocké, =get_cell(c) == null= veut
+  toujours dire « absente ».
+- Refuser =null= plutôt qu'effacer : une variable restée à =null= par oubli
+  serait sinon une perte de case silencieuse. Une seule façon d'effacer :
+  =erase_cell=.
+- Dictionnaire privé : c'est la seule façon de garantir la règle « sans =null=
+  » et de pouvoir émettre les signaux de t-b7c, aux deux seuls endroits qui
+  écrivent (=set_cell=, =erase_cell=).
+
+*** Conséquences
+- Seules les données *sérialisables* (=int=, =String=, =Dictionary=,
+  =Resource=...) survivent à la sauvegarde ; un nœud dans une case serait
+  perdu. Une =Resource= déjà enregistrée (=eau.tres=) est sauvegardée comme un
+  lien vers son fichier.
+- Une grille en =@export= est partagée par référence : =duplicate()= pour deux
+  grilles indépendantes. Recharger une sauvegarde à neuf :
+  =ResourceLoader.CACHE_MODE_IGNORE=.
+- Ne pas charger un =.tres= venu d'ailleurs (partage entre joueurs) : il peut
+  contenir du script.
+- Les *valeurs ne sont pas copiées* : modifier sur place une donnée mutable
+  (=get_cell(c).append(x)=) change la grille sans passer par =set_cell=, donc
+  sans signal. Règle : réécrire la donnée avec =set_cell=.
+- =keys()= renvoie un =Array= non typé, mais =return _grid.keys()= suffit :
+  Godot le convertit en =Array[Vector2i]= au retour de =get_cells()= (vérifié
+  par les tests).
+
+*** Voisins présents (t-kae)
+- =get_neighbors(cell: Vector2i) -> Array[Vector2i]= : les voisins de =cell=
+  *présents dans la grille*, c'est-à-dire =HexCoords.neighbors(cell)= filtré
+  par =has_cell=. Une nouvelle liste à chaque appel.
+- *Ordre des directions* de =HexCoords=, en sautant les voisins absents.
+- =cell= elle-même peut être absente : ses voisins présents sont renvoyés
+  quand même, *sans erreur*.
+- Pourquoi :
+  - le nom suit les verbes de =HexGrid= (=get_cell=, =get_cells=) ; le
+    commentaire précise « présents », pour ne pas confondre avec
+    =HexCoords.neighbors= qui renvoie toujours les 6 ;
+  - un ordre fixe rend la zone atteignable (t-y5m) et A* (t-d59)
+    reproductibles : à coût égal, toujours le même chemin ;
+  - lire autour d'une case absente est un état normal de la carte (règle des
+    erreurs) ; ça permet de demander ce qui touche une position avant d'y
+    poser une case.
+- Tests prévus :
+  - case au centre d'un hexagone rempli : les 6 voisins, dans l'ordre des
+    directions ;
+  - case au bord : seulement les voisins présents, dans l'ordre des directions
+    ;
+  - case isolée (aucun voisin présent) : liste vide ;
+  - case absente entourée de cases présentes : ses voisins présents, sans
+    erreur ;
+  - grille vide : liste vide ;
+  - modifier la liste renvoyée ne touche pas la grille.
+
+*** Hors de t-eo1
+| Quoi                                                                                               | Où                                                                                                                                                                          |
+|----------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Signaux de changement                                                                              | t-b7c : [[id:b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8][HexGrid, les signaux de changement]]                                                                                                   |
+| Hexagone de rayon N                                                                                | t-htg : =HexCoords.cells_in_range= ([[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][portée, anneau et spirale]])                                                                              |
+| Parallélogramme, triangle, rectangle : fonctions de =HexCoords= qui renvoient un =Array[Vector2i]= | t-ynt : [[id:8f47ce63-344a-4dd1-bd5d-5bc0f54f9845][formes de carte]]                                                                                                                     |
+| Voisins présents sur la carte (=HexCoords.neighbors= filtré par =has_cell=)                        | fait dans t-kae (section « Voisins présents » ci-dessus)                                                                                                                    |
+| Parcours en largeur, zone atteignable, A*                                                          | t-y5m, t-d59 : [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][parcours en largeur]], [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][Dijkstra]], [[id:0f0a402e-e7ff-4d4c-85d1-1545a55d7f2f][glouton et A*]] |
+| Remplir depuis un =TileMapLayer= peint                                                             | exemples 0.3.0 (t-zxv)                                                                                                                                                      |
+| =fill(cells, value)=                                                                               | pas prévu ; s'il vient : un =cell_changed= par case, un seul =changed= ([[id:b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8][signaux]])                                                             |
+
+*** Tests prévus (=tests/test_hex_grid.gd=)
+- Grille neuve vide ; =set_cell= puis =get_cell= et =has_cell= ; écraser une
+  valeur ; valeurs de types différents ; coordonnées négatives.
+- =get_cell= d'une case absente : =null=, ou =default= ; une case présente
+  ignore =default= ; aucune erreur signalée.
+- =set_cell(c, null)= : =assert_push_error=, case absente toujours absente,
+  case présente inchangée ; =0=, =""=, =false= acceptés.
+- =erase_cell= : =true= puis case absente ; =false= sur une case absente.
+- =get_cells= : exactement les cases présentes, type =Array[Vector2i]=, la
+  modifier ne touche pas la grille ; =get_cell_count= ; =clear=.
+- Sauvegarde dans un =.tres= puis rechargement : mêmes cases, mêmes valeurs
+  (vérifie =@export_storage=).
+
+*** Alternatives écartées
+- *=RefCounted=* : la sauvegarde serait à écrire à la main, pas de partage par
+  =@export=.
+- *=Node=* : la grille devrait vivre dans l'arbre de scène, à côté du visuel ;
+  tests plus lourds.
+- *=set_value= / =get_value=* : plus juste pour la donnée, mais
+  =has_value(cell)= et =erase_value(cell)= se lisent mal.
+- *Erreur à la lecture d'une case absente* : bruit à chaque voisin hors carte,
+  et contradictoire avec =default=.
+- *=set_cell(c, null)= efface la case* : transforme un oubli en perte de
+  données silencieuse.
+- *Dictionnaire public =cells=* : contourne la règle « sans =null= » et rend
+  les signaux impossibles.
+
+*** Voir aussi
+- [[id:b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8][HexGrid, les signaux de changement]]
+- [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
+- [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][HexGrid est la source de vérité]]
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+- [[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout, la conversion case ↔ pixel]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/stockage/stockage.cpt][stockage]]
+
+** HexGrid, les signaux de changement
+:PROPERTIES:
+:ID:       b72ef5c3-5d4b-4f28-b5ca-e9ae4e3875b8
+:END:
+✅ *=HexGrid=* émet =cell_changed(cell)= pour chaque case qui change vraiment,
+et le =changed= de =Resource= une fois par opération.
+
+*Statut* : ✅ Adoptée par David le 2026-10-21 (tâche t-b7c).
+
+*** Contexte
+[[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid]] ne connaît pas le visuel. Pour que la
+[[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][vue]] ou le reste du jeu se mettent à jour, la
+grille doit prévenir quand une case est ajoutée, retirée ou modifiée. Les
+seuls endroits qui écrivent sont =set_cell=, =erase_cell= et =clear=.
+
+*** Décision
+- Un seul signal : =signal cell_changed(cell: Vector2i)=, émis *après* la
+  modification. Celui qui écoute relit =get_cell(cell)= : =null= veut dire que
+  la case a été retirée.
+- *Émettre seulement si la grille change vraiment* :
+
+| Appel                                        | Émet ?                                                               |
+|----------------------------------------------+----------------------------------------------------------------------|
+| =set_cell= sur une case absente              | oui                                                                  |
+| =set_cell= avec une valeur différente (=!==) | oui                                                                  |
+| =set_cell= avec une valeur égale (====)      | non                                                                  |
+| =set_cell(c, null)= (refusé)                 | non                                                                  |
+| =erase_cell= d'une case présente             | oui                                                                  |
+| =erase_cell= d'une case absente              | non                                                                  |
+| =clear=                                      | un =cell_changed= par case effacée ; rien si la grille est déjà vide |
+
+- En plus, =emit_changed()= (le signal =changed= de toute =Resource=) *une
+  fois par opération* qui change la grille : dans =set_cell=, dans
+  =erase_cell=, et une seule fois à la fin de =clear=.
+
+*** Pourquoi
+- Un seul signal : la vue fait toujours la même chose (relire la case et la
+  redessiner ou l'effacer). Trois signaux (=added=, =removed=, =changed=)
+  obligeraient à se connecter trois fois.
+- La case seule, sans ancienne ni nouvelle donnée : la nouvelle donnée se
+  relit avec =get_cell=. Remplace le
+  =case_modifiee(coords, ancienne, nouvelle)= prévu dans
+  [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]].
+- Rien pour une valeur égale : évite de redessiner pour rien quand une boucle
+  réécrit toute la carte. Pour un =Array= ou un =Dictionary=, ==== compare le
+  contenu.
+- =changed= : un objet qui ne connaît pas =HexGrid= (minimap, indicateur « non
+  sauvegardé », inspecteur) peut écouter n'importe quelle =Resource=. Une fois
+  par opération pour qu'un =clear= ne fasse pas tout redessiner autant de fois
+  qu'il y a de cases.
+
+*** Conséquences
+- =clear= doit parcourir les cases avant de vider le dictionnaire, pour
+  émettre leurs =cell_changed=. Coût en O(n) sur une grande carte.
+- Le futur =fill(cells, value)= suivra la même règle : un =cell_changed= par
+  case qui change, un seul =changed=.
+- Modifier une donnée sur place (=get_cell(c).append(x)=) ne passe pas par
+  =set_cell= : aucun signal. La règle de [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid]] reste
+  : réécrire avec =set_cell=.
+- En Godot 4, ==== entre deux types incompatibles (="Test"= et =10=) est une
+  *erreur*, pas =false=. =set_cell= compare donc d'abord les types (=typeof=),
+  puis les valeurs. Conséquence : passer de =0= à =0.0=, ou de =0= à =false=,
+  change le type et émet le signal.
+
+*** Tests prévus (=tests/test_hex_grid.gd=)
+Avec =watch_signals(grid)=, =assert_signal_emitted_with_parameters=,
+=assert_signal_emit_count= et =assert_signal_not_emitted=.
+
+- =set_cell= sur une case absente : =cell_changed(cell)= une fois, =changed=
+  une fois.
+- =set_cell= avec une nouvelle valeur sur une case présente :
+  =cell_changed(cell)= et =changed=.
+- =set_cell= avec la même valeur : aucun signal.
+- =set_cell(c, null)= : aucun signal (en plus de l'erreur).
+- =erase_cell= d'une case présente : =cell_changed(cell)= et =changed= ; d'une
+  case absente : aucun signal.
+- =clear= d'une grille remplie : =cell_changed= autant de fois qu'il y a de
+  cases, une fois par case, et =changed= une seule fois ; d'une grille vide :
+  aucun signal.
+- Le signal est émis après la modification : dans le récepteur,
+  =get_cell(cell)= renvoie déjà la nouvelle valeur (ou =null=).
+
+*** Alternatives écartées
+- *Trois signaux* =cell_added=, =cell_removed=, =cell_changed= : même travail
+  pour la vue, trois connexions.
+- *Ancienne et nouvelle donnée dans le signal* : utile pour réagir à une
+  transition, mais rien ne le demande encore ; à ajouter si un besoin
+  apparaît.
+- *Signal =cleared= à part* : chaque vue devrait le gérer en plus de
+  =cell_changed=.
+- *Émettre même si la valeur est égale* : redessins inutiles.
+- *=changed= à chaque case de =clear=* : un redessin complet par case.
+
+*** Voir aussi
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
+- [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le TileMapLayer]]
+
+** HexCoords, portée, anneau et spirale
+:PROPERTIES:
+:ID:       198fd5da-7ad0-42e0-a3f3-191ceb0efa89
+:END:
+✅ Trois fonctions =static= de *=HexCoords=* : =cells_in_range=, =ring= et
+=spiral=, chacune dans un ordre fixe et documenté.
+
+*Statut* : ✅ Adoptée par David le 2026-10-23 (tâche t-htg).
+
+*** Contexte
+La tâche t-htg demande toutes les cases à N pas ou moins (portée), les cases à
+exactement N pas (anneau) et le parcours en spirale. Les algorithmes sont
+décrits dans les fiches de cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/portee/portee.cpt][Portée]],
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/anneau/anneau.cpt][Anneau]]
+et
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/spirale/spirale.cpt][Spirale]].
+Il reste à choisir où les placer, leurs noms, l'ordre des cases et les cas
+limites.
+
+*** Décision
+- Trois fonctions =static= de =HexCoords=, qui renvoient un nouvel
+  =Array[Vector2i]= :
+
+| Fonction                         | Cases               | Nombre          | Ordre                                                                                        |
+|----------------------------------+---------------------+-----------------+----------------------------------------------------------------------------------------------|
+| =cells_in_range(center, radius)= | distance ≤ =radius= | =3N(N + 1) + 1= | par colonnes : =q= croissant, puis =r= croissant                                             |
+| =ring(center, radius)=           | distance = =radius= | =6N=            | part du coin =center + direction(4) × radius=, puis =radius= pas dans chaque direction 0 à 5 |
+| =spiral(center, radius)=         | distance ≤ =radius= | =3N(N + 1) + 1= | =center=, puis =ring= de rayon 1, 2, ..., =radius=                                           |
+
+- Paramètres : =center: Vector2i=, =radius: int=.
+- Cas limites :
+  - =radius == 0= : les trois renvoient =[center]= (cas à part pour =ring=,
+    dont la boucle ne produirait rien) ;
+  - =radius < 0= : mauvaise utilisation de l'API, =push_error= et =[]=.
+
+*** Pourquoi
+- =HexCoords= : ces fonctions n'ont besoin que de coordonnées, comme
+  =neighbors= et =distance= (règle de [[id:091066be-f539-4188-b498-9a9d92236914][Type de la
+  coordonnée]]). Pour ne garder que les cases présentes, on filtre avec
+  =HexGrid.has_cell=.
+- =cells_in_range= plutôt que =range= : =range= est déjà une fonction intégrée
+  de GDScript (=for i in range(5)=).
+- Un ordre fixe et documenté : les tests comparent des listes exactes, et les
+  résultats sont reproductibles. Pour un ordre du centre vers l'extérieur,
+  =spiral= ; =cells_in_range= garde l'ordre le moins coûteux.
+- Erreur pour un rayon négatif : c'est un appel faux, pas un état normal de la
+  carte (même règle des erreurs que [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid]]).
+
+*** Conséquences
+- =ring= repose sur l'ordre des directions de =HexCoords= (0 : =(+1, 0)= ... 5
+  : =(0, +1)=), le même que Red Blob Games. Changer cet ordre changerait le
+  point de départ et le sens de l'anneau.
+- Une carte hexagonale de rayon N se remplit avec
+  =cells_in_range(Vector2i.ZERO, N)= : pratique pour les tests et les
+  exemples.
+
+*** Tests prévus (=tests/test_hex_coords.gd=)
+- Nombre de cases pour N = 0, 1, 2, 3 : =3N(N + 1) + 1= pour =cells_in_range=
+  et =spiral=, =6N= pour =ring= (sauf N = 0 : 1).
+- Chaque case est à la bonne distance du centre (=HexCoords.distance=) : ≤ N
+  pour la portée et la spirale, = N pour l'anneau ; aucune case en double.
+- Ordre exact pour N = 1 : =ring= commence à =center + direction(4)= et suit
+  les directions 0 à 5 ; =spiral= commence par =center=.
+- =spiral= contient les mêmes cases que =cells_in_range=.
+- Un centre autre que =(0, 0)= : mêmes cases, décalées.
+- =radius == 0= : =[center]= ; =radius < 0= : =assert_push_error= et =[]=.
+
+*** Alternatives écartées
+- *=range=* comme nom : masque la fonction intégrée de GDScript.
+- *Méthodes de =HexGrid=* : la grille n'apporte rien à un calcul purement
+  géométrique.
+- *=cells_in_range= dans l'ordre de la spirale* : deux fonctions identiques ;
+  l'ordre par colonnes est plus simple.
+- *Ordre non garanti* : les tests devraient trier avant de comparer, et un A*
+  ou une animation ne serait pas reproductible.
+
+*** Voir aussi
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/portee/portee.cpt][portee]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/anneau/anneau.cpt][anneau]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/spirale/spirale.cpt][spirale]]
+
+** HexCoords, ligne entre deux cases
+:PROPERTIES:
+:ID:       094f768d-a073-4573-9244-1f4e6ad9bc5d
+:END:
+✅ Une fonction =static= de *=HexCoords=* : =line(origin, destination)=,
+extrémités incluses, avec un décalage =1e-6= pour les points sur une arête.
+
+*Statut* : ✅ Adoptée par David le 2026-10-23 (tâche t-kw7).
+
+*** Contexte
+La tâche t-kw7 demande la liste des cases traversées entre deux cases
+(interpolation + arrondi cubique). L'algorithme est décrit dans la fiche de
+cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/ligne/ligne.cpt][Ligne]].
+L'arrondi existe déjà : =HexCoords.cube_round=
+([[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout]], t-oyh). Il reste à choisir le nom, les
+extrémités et les cas limites.
+
+*** Décision
+- Une fonction =static= de =HexCoords= :
+
+#+begin_src gdscript
+static func line(origin: Vector2i, destination: Vector2i) -> Array[Vector2i]
+#+end_src
+
+- Cases : N + 1, avec N = =distance(origin, destination)=. Les *deux
+  extrémités sont incluses* : la première case est =origin=, la dernière
+  =destination=.
+- Ordre : de =origin= vers =destination= ; chaque case est voisine de la
+  précédente.
+- Calcul : pour i de 0 à N, le point =origin.lerp(destination, i / N)= en
+  =float=, arrondi avec =cube_round=.
+- Décalage : =Vector2(1e-6, 2e-6)= ajouté aux deux extrémités avant
+  d'interpoler (en cube : =(1e-6, 2e-6, -3e-6)=, comme Red Blob Games).
+- Cas limite : =origin == destination= (N = 0) → =[origin]=. Aucune entrée
+  invalide : pas de =push_error=.
+
+*** Pourquoi
+- =HexCoords= : la ligne n'a besoin que de coordonnées (règle de
+  [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]). Pour une ligne de
+  visée bloquée par des obstacles, le jeu parcourt la liste et s'arrête à la
+  première case bloquée (=HexGrid=).
+- =line= : court, et le nom de la section de Red Blob Games (/line drawing/).
+- Extrémités incluses : N + 1 cases, comme la source ; l'appelant retire
+  =origin= d'un =slice(1)= s'il n'en veut pas.
+- Décalage : un point pile sur une arête donne une égalité dans =cube_round=,
+  tranchée par l'ordre des tests. Avec le décalage, toutes les lignes
+  tranchent du même côté. Ex. : de =(0, 0)= à =(2, -1)=, le milieu =(1, -0.5)=
+  donne =(1, -1)= sans décalage et =(1, 0)= avec (vérifié avec =cube_round=).
+
+*** Conséquences
+- =line= dépend de =distance= et de =cube_round= : un changement de l'arrondi
+  change les lignes qui passent sur une arête.
+- Les tests d'une ligne qui longe une arête doivent attendre le résultat
+  *avec* décalage.
+
+*** Tests prévus (=tests/test_hex_coords.gd=)
+- =line(a, a)= : =[a]=.
+- Nombre de cases : =distance(a, b) + 1= ; première case =a=, dernière =b=.
+- Deux cases qui se suivent sont à distance 1.
+- Ligne droite le long d'une direction : =a=, =a + direction(i)=,
+  =a + 2 × direction(i)=, ...
+- Exemple de la fiche de cours : de =(-3, 2)= à =(2, -2)= → =(-3, 2)=,
+  =(-2, 1)=, =(-1, 0)=, =(0, 0)=, =(1, -1)=, =(2, -2)=.
+- Ligne sur une arête : de =(0, 0)= à =(2, -1)= → =(0, 0)=, =(1, 0)=,
+  =(2, -1)=.
+
+*** Alternatives écartées
+- *Extrémités exclues* : chaque appelant qui les veut devrait les rajouter ;
+  les retirer est plus simple.
+- *Sans décalage* : résultat correct, mais tranché par l'ordre des tests de
+  =cube_round= sur les arêtes ; modifier l'arrondi changerait les lignes en
+  silence.
+- *Méthode de =HexGrid=* : la grille n'apporte rien à un calcul purement
+  géométrique.
+
+*** Voir aussi
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+- [[id:6854ef20-c35d-417e-9816-5c2810250abb][HexLayout, la conversion case ↔ pixel]]
+- [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][HexCoords, portée, anneau et spirale]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/ligne/ligne.cpt][ligne]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/arrondi/arrondi.cpt][arrondi]]
+
+** HexCoords, formes de carte
+:PROPERTIES:
+:ID:       8f47ce63-344a-4dd1-bd5d-5bc0f54f9845
+:END:
+✅ Quatre fonctions =static= de *=HexCoords=* : =parallelogram=,
+=triangle_down=, =triangle_up= et =rectangle=, chacune dans un ordre fixe et
+documenté.
+
+*Statut* : ✅ Adoptée par David le 2026-10-23 (tâche t-ynt).
+
+*** Contexte
+La tâche t-ynt demande les formes de carte courantes, en géométrie pure : le
+jeu remplit la grille avec une boucle =for= sur la liste renvoyée. Les boucles
+sont décrites dans les fiches de cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/stockage/formes/formes.cpt][Formes
+de carte]]. L'hexagone de rayon N existe déjà : =cells_in_range(center, N)=
+([[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][portée, anneau et spirale]]). Il reste à
+choisir les noms, les paramètres, l'ordre des cases et les cas limites.
+
+*** Décision
+- Quatre fonctions =static= de =HexCoords=, qui renvoient un nouvel
+  =Array[Vector2i]= :
+
+| Fonction                                                            | Cases                                                                                            | Nombre               | Ordre                                                   |
+|---------------------------------------------------------------------+--------------------------------------------------------------------------------------------------+----------------------+---------------------------------------------------------|
+| =parallelogram(origin: Vector2i, size: Vector2i)=                   | =origin + (q, r)=, =q= de 0 à =size.x - 1=, =r= de 0 à =size.y - 1=                              | =size.x × size.y=    | =q= croissant, puis =r= croissant                       |
+| =triangle_down(origin: Vector2i, size: int)=                        | =origin + (q, r)=, =q= de 0 à =size - 1=, =r= de 0 à =size - 1 - q=                              | =size(size + 1) / 2= | =q= croissant, puis =r= croissant                       |
+| =triangle_up(origin: Vector2i, size: int)=                          | =origin + (q, r)=, =q= de 0 à =size - 1=, =r= de =size - 1 - q= à =size - 1=                     | =size(size + 1) / 2= | =q= croissant, puis =r= croissant                       |
+| =rectangle(origin: Vector2i, size: Vector2i, layout: OffsetLayout)= | =from_offset(origin + (col, row), layout)=, =col= de 0 à =size.x - 1=, =row= de 0 à =size.y - 1= | =size.x × size.y=    | ligne par ligne : =row= croissant, puis =col= croissant |
+
+- =size= compte des *cases* : un triangle de =size= 4 a 4 cases par côté (le N
+  = 3 de la fiche de cours).
+- =origin= : pour le parallélogramme et les triangles, une case axiale (le
+  coin =q= et =r= minimaux) ; pour le rectangle, une case en *coordonnées
+  décalées* =(col, row)= dans =layout=.
+- Cas limites :
+  - une taille à 0 (=size=, =size.x= ou =size.y=) : =[]= ;
+  - une taille négative : mauvaise utilisation de l'API, =push_error= et =[]=.
+
+*** Pourquoi
+- =HexCoords= : ces fonctions n'ont besoin que de coordonnées (règle de
+  [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]).
+- =size= en cases plutôt que N : =size= 1 donne 1 case, et un parallélogramme
+  et un triangle de même =size= ont le même côté.
+- Rectangle avec =from_offset= : un rectangle est un rectangle en coordonnées
+  décalées. Réutiliser =OffsetLayout= couvre les quatre variantes (pointe ou
+  côté plat en haut, odd ou even) sans recopier =floor(r / 2)=, et le
+  rectangle colle à la grille d'un =TileMapLayer= réglé avec le même =layout=.
+- =origin= du rectangle en décalées : décaler un rectangle en axiales d'un
+  nombre impair de lignes change la parité, donc la forme. En décalées,
+  n'importe quelle origine donne le même rectangle.
+- Un ordre fixe et documenté : les tests comparent des listes exactes (même
+  règle que [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][portée, anneau et spirale]]).
+
+*** Conséquences
+- Une carte se remplit en une boucle :
+  =for cell in HexCoords.rectangle(Vector2i.ZERO, Vector2i(10, 8), layout): grid.set_cell(cell, terrain)=.
+- =rectangle= dépend de =from_offset= : une erreur de conversion se verrait
+  dans les deux.
+
+*** Tests prévus (=tests/test_hex_coords.gd=)
+- Nombre de cases : =size.x × size.y= pour le parallélogramme et le rectangle,
+  =size(size + 1) / 2= pour les triangles.
+- Exemples des fiches de cours, =origin= = =(0, 0)= :
+  - =parallelogram((0, 0), (4, 3))= : 12 cases, =(0, 0)=, =(0, 1)=, =(0, 2)=,
+    =(1, 0)=, ... =(3, 2)= ;
+  - =triangle_down((0, 0), 4)= : =(0, 0)=, =(0, 1)=, =(0, 2)=, =(0, 3)=,
+    =(1, 0)=, =(1, 1)=, =(1, 2)=, =(2, 0)=, =(2, 1)=, =(3, 0)= ;
+  - =triangle_up((0, 0), 4)= : =(0, 3)=, =(1, 2)=, =(1, 3)=, =(2, 1)=,
+    =(2, 2)=, =(2, 3)=, =(3, 0)=, =(3, 1)=, =(3, 2)=, =(3, 3)=.
+- =rectangle((0, 0), (3, 3), layout)=, vérifié avec =from_offset= :
+
+| =layout= | Cases                                                                                      |
+|----------+--------------------------------------------------------------------------------------------|
+| =ODD_R=  | =(0, 0)=, =(1, 0)=, =(2, 0)=, =(0, 1)=, =(1, 1)=, =(2, 1)=, =(-1, 2)=, =(0, 2)=, =(1, 2)=  |
+| =EVEN_R= | =(0, 0)=, =(1, 0)=, =(2, 0)=, =(-1, 1)=, =(0, 1)=, =(1, 1)=, =(-1, 2)=, =(0, 2)=, =(1, 2)= |
+| =ODD_Q=  | =(0, 0)=, =(1, 0)=, =(2, -1)=, =(0, 1)=, =(1, 1)=, =(2, 0)=, =(0, 2)=, =(1, 2)=, =(2, 1)=  |
+| =EVEN_Q= | =(0, 0)=, =(1, -1)=, =(2, -1)=, =(0, 1)=, =(1, 0)=, =(2, 0)=, =(0, 2)=, =(1, 1)=, =(2, 1)= |
+
+- Chaque case du rectangle, convertie avec =to_offset=, retombe dans le
+  rectangle =(col, row)=.
+- Une =origin= autre que =(0, 0)= : mêmes cases, décalées (en décalées pour le
+  rectangle).
+- Taille 0 : =[]= ; taille négative : =assert_push_error= et =[]=.
+
+*** Alternatives écartées
+- *Un seul =triangle(origin, size, pointing_up: bool)=* : un booléen en
+  paramètre se lit mal à l'appel ; deux noms disent ce qu'ils font.
+- *=size= = N comme la fiche de cours* : un triangle de N = 0 aurait déjà une
+  case, et le côté vaudrait N + 1.
+- *Rectangle à pointe en haut seulement (=floor(r / 2)=)* : la tâche demande
+  aussi le côté plat, et =from_offset= fait déjà le calcul pour les quatre
+  variantes.
+- *Méthodes de =HexGrid=* : la grille n'apporte rien à un calcul purement
+  géométrique.
+
+*** Voir aussi
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+- [[id:198fd5da-7ad0-42e0-a3f3-191ceb0efa89][HexCoords, portée, anneau et spirale]]
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/stockage/formes/formes.cpt][formes]]
+
+** HexGrid, parcours en largeur
+:PROPERTIES:
+:ID:       876e1068-a1aa-4447-b6f0-dadb88bd8b80
+:END:
+✅ =HexGrid.breadth_first_search(start, cost, max_steps)= renvoie =came_from=
+; =HexGrid.reconstruct_path= en tire le chemin. Première étape de la zone
+atteignable (t-y5m).
+
+*Statut* : ✅ Adoptée par David le 2026-10-29 (tâche t-y5m, première étape).
+
+*** Contexte
+La tâche t-y5m demande la zone atteignable avec un coût de déplacement : c'est
+Dijkstra. David implémente les algorithmes un par un, en commençant par le
+parcours en largeur (coût 1 partout), décrit dans la ville de cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/largeur/largeur.cpt][Parcours
+en largeur]]. Il servira de base à Dijkstra puis à A* (t-d59).
+
+*** Décision
+- Deux méthodes de =HexGrid= :
+
+#+begin_src gdscript
+func breadth_first_search(start: Vector2i, cost: Callable = Callable(), max_steps: int = -1) -> Dictionary[Vector2i, Vector2i]
+static func reconstruct_path(came_from: Dictionary[Vector2i, Vector2i], destination: Vector2i) -> Array[Vector2i]
+#+end_src
+
+- =breadth_first_search= renvoie =came_from= : chaque case atteinte → la case
+  d'où l'on vient. Le départ pointe sur *lui-même*
+  (=came_from[start] == start=) : un =Dictionary[Vector2i, Vector2i]= typé ne
+  peut pas contenir =null=.
+- Voisins : =get_neighbors(courant)=, donc seulement les cases présentes, dans
+  l'ordre des directions. L'exploration est reproductible.
+- Cases bloquées : le même =Callable= que pour Dijkstra et A*
+  ([[id:4af80895-630f-4e95-b638-cf56bb91ecc9][coût de déplacement]]),
+  =func(cell: Vector2i) -> float=. Le parcours en largeur ignore la valeur et
+  ne regarde qu'une chose : =INF= = case infranchissable. Sans =Callable=
+  (=Callable()=, la valeur par défaut) : toutes les cases présentes sont
+  franchissables. Le jeu écrit ainsi une seule fonction par unité, valable
+  pour les trois algorithmes.
+- =max_steps= : nombre de pas maximal. =-1= (par défaut) : pas de limite,
+  toute la zone accessible. Avec une limite : la
+  [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/deplacement.cpt][zone
+  de déplacement]].
+- Le départ est toujours dans le résultat, même si sa propre case serait
+  infranchissable (l'unité y est déjà).
+- =reconstruct_path= : la liste de =start= à =destination=, extrémités
+  incluses, en remontant =came_from=. =[]= si =destination= n'est pas dans
+  =came_from= (inaccessible, état normal, sans erreur). =static= : il ne lit
+  pas la grille, et resservira pour Dijkstra et A*.
+- Erreurs (mauvaise utilisation de l'API, [[id:098032d7-fb90-427e-9495-9c54b89df5d1][règle des
+  erreurs]]) :
+  - =start= absent de la grille : =push_error= et dictionnaire vide ;
+  - =max_steps= < -1 : =push_error= et dictionnaire vide.
+
+*** Pourquoi
+- =HexGrid= et pas =HexCoords= : le parcours doit savoir quelles cases
+  existent (règle de [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]).
+- Renvoyer =came_from= : il donne à la fois la zone (=keys()=) et le chemin
+  vers chaque case, sans relancer la recherche.
+- Départ qui pointe sur lui-même : garde le dictionnaire typé, et
+  =reconstruct_path= s'arrête quand =came_from[c] == c=.
+- Départ absent = erreur : chercher depuis une case qui n'est pas sur la carte
+  est un appel faux (choix validé par David, plus strict que =get_neighbors=
+  qui accepte une case absente).
+
+*** Conséquences
+- Dijkstra (t-y5m) gardera la même signature avec, en plus, =cost_so_far= ; A*
+  (t-d59) y ajoutera l'arrivée.
+- L'ordre de =came_from= (ordre d'insertion du dictionnaire) est l'ordre de
+  découverte : les tests peuvent comparer des ensembles de cases et des
+  longueurs de chemin, sans dépendre de l'égalité exacte entre deux chemins
+  aussi courts.
+
+*** Tests prévus (=tests/test_hex_grid.gd= ou un nouveau fichier)
+Carte de la ville de cours : =HexCoords.cells_in_range((0, 0), 3)=, murs
+=(+1, -2)=, =(+1, -1)=, =(+1, 0)=, =(0, +1)=, =(-1, +2)= (coût =INF=), départ
+=(-3, +2)=.
+
+- Sans limite : 32 cases atteintes (les 37 de la carte moins les 5 murs) ;
+  aucun mur dans =came_from=.
+- =came_from[start] == start=.
+- =reconstruct_path= vers =(+3, -1)= : 8 cases (7 pas), commence par
+  =(-3, +2)=, finit par =(+3, -1)=, chaque case voisine de la précédente,
+  aucun mur.
+- Nombre de cases par nombre de pas (taille du chemin - 1) : 0 pas : 1 ; 1 : 4
+  ; 2 : 5 ; 3 : 5 ; 4 : 4 ; 5 : 4 ; 6 : 3 ; 7 : 5 ; 8 : 1.
+- =max_steps = 2= : 10 cases ; =max_steps = 0= : seulement le départ.
+- Sans =Callable= : toutes les cases présentes atteintes (37).
+- Zone fermée : une case entourée de murs n'est pas atteinte ;
+  =reconstruct_path= vers elle : =[]=.
+- Case absente de la grille : jamais atteinte.
+- =reconstruct_path(came_from, start)= : =[start]=.
+- =start= absent : =assert_push_error= et ={}= ; =max_steps = -2= :
+  =assert_push_error= et ={}=.
+
+*** Alternatives écartées
+- *=Callable= qui renvoie un =bool= (franchissable ou non)* : plus simple pour
+  le parcours en largeur, mais le jeu devrait écrire une deuxième fonction
+  pour Dijkstra et A*.
+- *Renvoyer seulement la liste des cases atteintes* : perd le chemin.
+- *Renvoyer le chemin directement* : une recherche par destination ;
+  =came_from= sert pour toutes.
+- *=null= pour le départ dans =came_from=* : impose un =Dictionary= non typé.
+
+*** Voir aussi
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
+- [[id:091066be-f539-4188-b498-9a9d92236914][Type de la coordonnée]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/largeur/largeur.cpt][largeur]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/chemin.cpt][chemin]]
+
+** HexGrid, Dijkstra et zone atteignable
+:PROPERTIES:
+:ID:       74182b42-cd08-4ad9-99c6-66fc77edab7b
+:END:
+✅ =HexGrid.dijkstra(start, cost, max_cost)= renvoie un =HexSearchResult=
+(=came_from= et =cost_so_far=) : la zone atteignable avec un budget de
+déplacement (t-y5m).
+
+*Statut* : ✅ Adoptée par David le 2026-10-29 (tâche t-y5m).
+
+*** Contexte
+La tâche t-y5m demande les cases atteignables avec un budget de mouvement,
+selon le coût de chaque case et les obstacles. Le
+[[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][parcours en largeur]] est fait : il
+compte des pas, pas des coûts. Dijkstra le prolonge avec trois changements
+(ville de cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][Dijkstra]])
+: =cost_so_far= au lieu des pas, une file de priorité au lieu d'une file, et
+la mise à jour d'une case quand un chemin moins cher est trouvé.
+
+*** Décision
+- Une méthode de =HexGrid= et une nouvelle classe :
+
+#+begin_src gdscript
+func dijkstra(start: Vector2i, cost: Callable = Callable(), max_cost: float = INF) -> HexSearchResult
+
+class_name HexSearchResult
+extends RefCounted
+var came_from: Dictionary[Vector2i, Vector2i] = {}
+var cost_so_far: Dictionary[Vector2i, float] = {}
+var is_in_error: Array[Vector2i] = []
+#+end_src
+
+- =HexSearchResult= : le résultat d'une recherche. =came_from= comme pour le
+  parcours en largeur (le départ pointe sur lui-même) ; =cost_so_far= : le
+  coût total depuis le départ de chaque case atteinte. Les deux dictionnaires
+  ont les mêmes clés : les cases atteintes.
+- Le chemin vers une case :
+  =HexGrid.reconstruct_path(result.came_from, cell)=, la méthode existante.
+- =cost= : le =Callable= du [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][coût de déplacement]],
+  =func(cell: Vector2i) -> float=, coût d'*entrer* dans la case.
+  - =INF= : case infranchissable ;
+  - 0 : valide ;
+  - négatif : mauvaise utilisation, =push_error= une seule fois par case, et
+    la case est traitée comme infranchissable (un coût négatif empêche
+    Dijkstra de finir). Les cases concernées sont listées dans
+    =HexSearchResult.is_in_error=.
+  - Sans =cost= : chaque case coûte 1, le résultat a les mêmes cases et les
+    mêmes coûts que les pas du parcours en largeur.
+- Le départ coûte 0 (on ne paie pas pour la case où l'on est), et il est
+  toujours atteint.
+- =max_cost= : le budget. Une case est atteinte si son coût total est
+  *inférieur ou égal* à =max_cost=. =INF= (par défaut) : pas de limite.
+- File de priorité : un tableau non trié dans lequel on cherche la case de
+  plus petit =cost_so_far= à chaque tour. Détail interne : on pourra passer à
+  un tas binaire plus tard sans changer l'API.
+- Voisins : =get_neighbors=, seulement les cases présentes, dans l'ordre des
+  directions.
+- Erreurs ([[id:098032d7-fb90-427e-9495-9c54b89df5d1][règle des erreurs]]) :
+  - =start= absent de la grille : =push_error= et un =HexSearchResult= vide ;
+  - =max_cost= négatif : =push_error= et un =HexSearchResult= vide.
+
+*** Pourquoi
+- =HexSearchResult= : GDScript ne renvoie qu'une valeur ; il faut =came_from=
+  pour les chemins *et* =cost_so_far= pour la zone (afficher le coût, les
+  points restants). Une classe nommée se lit mieux qu'un =Dictionary= à clés
+  texte, et A* (t-d59) la réutilisera.
+- =RefCounted= et pas =Resource= : un résultat de calcul, pas une donnée à
+  sauvegarder.
+- =max_cost = INF= plutôt que =-1= : un coût est un =float=, et « pas de
+  limite » s'écrit naturellement =INF= ; =-1= devient une erreur comme tout
+  négatif.
+- Tableau non trié : le plus simple à écrire et à vérifier ; assez rapide pour
+  des cartes de quelques centaines de cases.
+- Coût négatif = erreur et case bloquée : le jeu a fait une erreur, mais la
+  recherche se termine quand même.
+
+*** Conséquences
+- =breadth_first_search= garde sa signature et renvoie toujours =came_from=
+  seul. =dijkstra= sans =cost= donne les mêmes cases ; les deux restent utiles
+  (le parcours en largeur est plus simple et plus rapide).
+- A* (t-d59) : même signature avec l'arrivée en plus, même =HexSearchResult=.
+
+*** Tests prévus
+Carte de la ville de cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][Dijkstra]]
+: =HexCoords.cells_in_range((0, 0), 3)=, murs =(+1, -2)=, =(+1, -1)=,
+=(+1, 0)=, =(0, +1)=, =(-1, +2)= (coût =INF=), forêts =(+1, +1)=, =(+2, 0)=,
+=(+2, +1)= (coût 3), ailleurs 1, départ =(-3, +2)=.
+
+- Sans limite : 32 cases atteintes, aucun mur ; =cost_so_far= et =came_from=
+  ont les mêmes clés.
+- =cost_so_far[start] == 0= et =came_from[start] == start=.
+- =cost_so_far= de l'arrivée =(+3, -1)= : 9, par le haut, en évitant les
+  forêts (par le bas, 7 pas coûteraient 11). 12 chemins différents coûtent 9 :
+  vérifier le coût et les cases du chemin (départ, arrivée, voisines, sans mur
+  ni forêt), pas un chemin exact.
+- Coûts des forêts : =(+1, +1)= : 7, =(+2, +1)= : 8, =(+2, 0)= : 10 (la case
+  la plus chère).
+- Nombre de cases par coût : 0 : 1 ; 1 : 4 ; 2 : 5 ; 3 : 5 ; 4 : 4 ; 5 : 3 ; 6
+  : 1 ; 7 : 3 ; 8 : 3 ; 9 : 2 ; 10 : 1.
+- Budget (=max_cost=) : 0 : 1 case (le départ) ; 2 : 10 ; 3 : 15 ; 9 : 31
+  (tout sauf =(+2, 0)=).
+- Sans =cost= : mêmes cases que =breadth_first_search=, et =cost_so_far= =
+  nombre de pas.
+- Le coût du chemin reconstruit = =cost_so_far= de l'arrivée (somme des coûts
+  d'entrée, départ exclu).
+- Coût négatif sur une case : =assert_push_error=, la case n'est pas atteinte.
+- Coût 0 sur une case : atteinte, au même coût que la case d'où l'on vient.
+- =start= absent : =assert_push_error= et résultat vide ; =max_cost = -1= :
+  =assert_push_error= et résultat vide.
+
+*** Alternatives écartées
+- *Renvoyer seulement =cost_so_far=* : suffit pour la zone, mais perd les
+  chemins.
+- *Un =Dictionary= ={"came_from": …, "cost_so_far": …}=* : clés en texte, pas
+  de type, pas d'autocomplétion.
+- *Remplir un dictionnaire passé en paramètre* : peu courant en GDScript,
+  facile à oublier.
+- *Tas binaire dès maintenant* : plus de code à écrire et à tester, pour un
+  gain invisible sur les cartes visées.
+- *Coût négatif ignoré en silence* : cache une erreur du jeu.
+
+*** Voir aussi
+- [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][HexGrid, parcours en largeur]]
+- [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][dijkstra]]
+
+** HexGrid, glouton et A*
+:PROPERTIES:
+:ID:       0f0a402e-e7ff-4d4c-85d1-1545a55d7f2f
+:END:
+✅ =greedy_best_first_search(start, goal, cost)= renvoie =came_from= ;
+=a_star(start, goal, cost)= renvoie un =HexSearchResult=, le chemin le moins
+cher entre deux cases (t-d59).
+
+*Statut* : ✅ Adoptée par David le 2026-10-31 (tâche t-d59).
+
+*** Contexte
+La tâche t-d59 demande le chemin le moins coûteux entre deux cases, avec coût
+par case et obstacles. Le [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][parcours en
+largeur]] et [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][Dijkstra]] sont faits. Le
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/glouton/glouton.cpt][glouton]]
+et
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/a-etoile/a-etoile.cpt][A*]]
+se font ensemble : les deux ont une arrivée, une heuristique et un arrêt
+anticipé. A* est la tâche ; le glouton est une étape vers lui.
+
+*** Décision
+- Deux méthodes de =HexGrid= :
+
+#+begin_src gdscript
+func greedy_best_first_search(start: Vector2i, goal: Vector2i, cost: Callable = Callable()) -> Dictionary[Vector2i, Vector2i]
+func a_star(start: Vector2i, goal: Vector2i, cost: Callable = Callable()) -> HexSearchResult
+#+end_src
+
+- Heuristique : =HexCoords.distance(cell, goal)=, en dur, sans paramètre.
+- Arrêt : dès que =goal= sort de la file. Les résultats contiennent donc
+  seulement les cases vues, pas toute la zone.
+- Chemin : =HexGrid.reconstruct_path=, avec =goal= comme destination ; =[]= si
+  =goal= n'est pas atteint.
+- =start == goal= : le chemin est =[start]=.
+- Arrivée inaccessible : la recherche explore tout ce qu'elle peut, et =goal=
+  n'est pas dans =came_from=.
+
+**** Glouton
+- Case qui sort de la file : la plus petite =distance(cell, goal)=.
+- Une case déjà vue est ignorée, comme dans le parcours en largeur.
+- =cost= : seul =INF= compte, il bloque la case ; les autres valeurs sont
+  ignorées, y compris un coût négatif. Sans =cost=, toutes les cases présentes
+  sont franchissables.
+- Aucune garantie sur le chemin.
+
+**** A*
+- Case qui sort de la file : le plus petit
+  =cost_so_far[cell] + distance(cell, goal)=.
+- Mise à jour d'une case si un chemin moins cher est trouvé, comme Dijkstra.
+- =cost= : mêmes règles que [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][Dijkstra]] : =INF=
+  bloque, un coût négatif donne un seul =push_error= par case, la case est
+  bloquée et listée dans =is_in_error=. Sans =cost=, chaque case coûte 1.
+- *Garantie* : le chemin est le moins cher si chaque case franchissable coûte
+  *au moins 1*. Une case moins chère (une route à 0) reste acceptée, mais le
+  chemin peut alors ne pas être le moins cher.
+- Pas de =max_cost= : la zone atteignable est le rôle de =dijkstra=.
+
+**** Erreurs
+=start= ou =goal= absent de la grille : =push_error= et résultat vide (={}= ou
+=HexSearchResult= vide).
+
+*** Pourquoi
+- =came_from= seul pour le glouton : il ne calcule aucun coût ; un
+  =cost_so_far= vide serait trompeur.
+- =HexSearchResult= pour A* : le coût du chemin est
+  =result.cost_so_far[goal]=.
+- Garantie à partir d'un coût de 1 : la distance compte chaque pas pour 1.
+  Avec des cases moins chères, elle peut surestimer le coût restant, et A*
+  peut s'arrêter sur un chemin qui n'est pas le moins cher.
+- Pas de paramètre d'heuristique : =distance= est la bonne heuristique sur une
+  grille hexagonale, et un seul choix suffit tant qu'aucun jeu n'en demande un
+  autre.
+
+*** Conséquences
+- Pour une route moins chère que 1 avec un chemin garanti, le jeu utilise
+  =dijkstra=, ou multiplie ses coûts pour que le plus petit vaille 1.
+- Le chemin du glouton dépend de l'ordre de la file en cas d'égalité : ne pas
+  le comparer à un chemin exact.
+
+*** Tests prévus
+Carte de la ville de cours
+[[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/dijkstra/dijkstra.cpt][Dijkstra]],
+comme pour =dijkstra= : mêmes murs, forêts à 3, départ =(-3, +2)=, arrivée
+=(+3, -1)=. Valeurs vérifiées avec 3000 ordres de file différents pour les
+égalités.
+
+Glouton (=tests/test_hex_greedy.gd=) :
+
+- Le chemin va du départ à l'arrivée, cases voisines, sans mur. Pas de nombre
+  de pas exact : 9 ou 10 selon l'ordre de la file.
+- Arrêt anticipé : moins de 32 cases dans =came_from= (entre 21 et 24 selon
+  l'ordre).
+- Sans =cost=, les murs ne bloquent rien : le chemin va droit à l'arrivée, 6
+  pas, soit =distance(start, goal)=.
+- =start == goal= : chemin =[start]=.
+- Arrivée enclose par =(+2, -3)=, =(+2, -2)=, =(+3, -2)=, avec l'arrivée
+  =(+3, -3)= : chemin vide.
+- =start= absent, =goal= absent : =assert_push_error= et ={}=.
+
+A* (=tests/test_hex_a_star.gd=) :
+
+- =cost_so_far[goal] == 9=, dans tous les ordres de file ; chemin valide, sans
+  mur ni forêt.
+- Pour chaque case atteinte par =dijkstra= prise comme arrivée, =a_star= donne
+  le même coût.
+- Le coût du chemin reconstruit est =cost_so_far[goal]=.
+- Arrêt anticipé : moins de 32 cases dans =cost_so_far= (30 ou 31 selon
+  l'ordre).
+- =start == goal= : chemin =[start]=, coût 0.
+- Arrivée enclose : chemin vide.
+- Coût négatif : =assert_push_error=, case non atteinte, listée dans
+  =is_in_error=.
+- =start= absent, =goal= absent : =assert_push_error= et résultat vide.
+
+*** Alternatives écartées
+- *=HexSearchResult= pour le glouton* : un =cost_so_far= vide ou qui n'est pas
+  le coût minimal.
+- *Heuristique en =Callable=* : plus de surface d'API sans besoin actuel, et
+  une heuristique mal choisie casse la garantie en silence.
+- *Refuser les coûts inférieurs à 1 dans =a_star=* : ils sont valides pour
+  =dijkstra=, et le chemin reste souvent bon ; une limite documentée suffit.
+- *Une seule fonction avec un mode* : mélange deux contrats de résultat
+  différents.
+
+*** Voir aussi
+- [[id:876e1068-a1aa-4447-b6f0-dadb88bd8b80][HexGrid, parcours en largeur]]
+- [[id:74182b42-cd08-4ad9-99c6-66fc77edab7b][HexGrid, Dijkstra et zone atteignable]]
+- [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
+- [[id:098032d7-fb90-427e-9495-9c54b89df5d1][HexGrid, le stockage par case]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/glouton/glouton.cpt][glouton]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/recherche-de-chemin/a-etoile/a-etoile.cpt][a-etoile]]
+
+** Les terrains sont des Resource du jeu
+:PROPERTIES:
+:ID:       cce6ca89-0476-461b-95e2-a1d68b716776
+:END:
+✅ Le jeu décrit ses terrains en =Resource= (=.tres=) ; la case de la grille
+contient une référence au terrain, pas une copie.
+
+*Statut* : ✅ Adoptée par David le 2026-10-14 (exemples de la 0.3.0). Concerne
+le *jeu*, pas le module.
+
+*** Contexte
+« La case =(1, 2)= est de l'eau peu profonde » : il faut un endroit où dire ce
+qu'est l'eau peu profonde (coût, franchissable, tuile à afficher...).
+
+*** Décision
+- Le jeu crée une classe =Terrain= qui hérite de =Resource=, avec par exemple
+  =nom=, =cout_deplacement=, =franchissable=, =atlas_coords=.
+- Un fichier =.tres= par terrain : =eau_peu_profonde.tres=, =foret.tres=,
+  =plaine.tres=.
+- La grille contient une *référence* vers le =.tres= :
+  =(1, 2) → eau_peu_profonde.tres=.
+
+*** Pourquoi
+- Régler un terrain dans l'inspecteur, sans code.
+- Une seule source par terrain : changer le coût de l'eau dans le =.tres=
+  change toutes les cases d'eau.
+- Même idée que les modèles de MotionModels (une =Resource= par préréglage).
+
+*** Conséquences
+- Une ressource est *partagée* : ne jamais y écrire l'état d'une case précise
+  (dégâts, ressources épuisées). Cet état va dans une autre donnée de la case.
+- Les exemples de la 0.3.0 montrent ce branchement ; le module ne contient pas
+  =Terrain=.
+
+*** Voir aussi
+- [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
+- [[id:4af80895-630f-4e95-b638-cf56bb91ecc9][Le coût de déplacement est un Callable]]
+
+** HexGrid est la source de vérité
+:PROPERTIES:
+:ID:       14e73011-fec0-4ebf-bf00-0bad28f55f5f
+:END:
+✅ Pendant la partie, l'état de la carte vit dans HexGrid ; le =TileMapLayer=
+n'est qu'un affichage. Deux façons de créer la carte au départ.
+
+*Statut* : ✅ Adoptée par David le 2026-10-14 (tâche t-eo1).
+
+*** Contexte
+La carte existe à deux endroits : dans HexGrid (données) et dans le
+=TileMapLayer= (tuiles). Si les deux peuvent changer, ils finissent par se
+contredire.
+
+*** Décision
+*Pendant la partie*, on ne modifie que HexGrid ; la
+[[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][vue]] recopie dans le =TileMapLayer=. Pour
+*créer* la carte, deux chemins :
+
+|             | La logique d'abord                                | Peindre dans l'éditeur                                                                                                                   |
+|-------------+---------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+| Comment     | carte générée ou chargée → HexGrid → la vue peint | niveau peint dans l'éditeur → au chargement, on lit le =TileMapLayer= pour remplir HexGrid                                               |
+| Pour        | cartes procédurales, sauvegardes                  | level design à la main                                                                                                                   |
+| Outil Godot | ---                                               | *Custom Data Layers* du =TileSet= : une donnée attachée à chaque tuile, lue avec =get_cell_tile_data(coords).get_custom_data("terrain")= |
+
+Après le chargement, les deux chemins sont identiques.
+
+*** Pourquoi
+- Une seule source : pas de désaccord entre données et affichage.
+- Les règles du jeu et les tests ne lisent que HexGrid.
+
+*** Conséquences
+- Le chemin « peindre dans l'éditeur » est une fonction *du jeu ou de
+  l'exemple*, pas du module (elle lit un =TileMapLayer=).
+- Sauvegarder la partie = sauvegarder HexGrid, pas le =TileMapLayer=.
+
+*** Voir aussi
+- [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
+- [[id:bf0df37e-9de8-45c6-8da4-d8ab774cb9fc][La vue peint le TileMapLayer]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/godot/catalogue/2d/tilemaplayer/tileset.cpt][tileset]]
+
+** La vue peint le TileMapLayer
+:PROPERTIES:
+:ID:       bf0df37e-9de8-45c6-8da4-d8ab774cb9fc
+:END:
+✅ Un nœud vue, côté jeu, écoute les signaux de HexGrid et appelle
+=set_cell()= ; avec Stairs Right/Down, la case Godot est la case axiale.
+
+*Statut* : ✅ Adoptée par David le 2026-10-14 (exemples t-zxv et t-kfe).
+
+*** Contexte
+Il faut afficher la grille sans que la logique connaisse le =TileMapLayer=.
+
+*** Décision
+- Un nœud *vue* (dans l'exemple ou le jeu) reçoit la grille et le
+  =TileMapLayer=.
+- À l'initialisation, il peint toutes les cases ; ensuite, il écoute le signal
+  de changement et ne repeint que la case touchée.
+- Il traduit la donnée en tuile :
+  =set_cell(coords, source_id, terrain.atlas_coords)=, ou =erase_cell(coords)=
+  si la case est vide.
+- =TileSet= réglé en *Stairs Right* (pointe en haut) ou *Stairs Down* (côté
+  plat en haut) : la case Godot *est* la case axiale, aucune conversion.
+
+*** Pourquoi
+- La logique ne dépend pas du visuel.
+- Changer de visuel (=Polygon2D=, 3D) = écrire une autre vue, sans toucher au
+  reste.
+
+*** Conséquences
+- Avec un layout *Stacked*, la vue convertit axiales → décalées (formules de
+  la fiche
+  [[file:/home/david/projets/6_documentation/documents_cpt/godot/catalogue/2d/tilemaplayer/coordonnees-hexagonales/coordonnees-hexagonales.cpt][Coordonnées
+  hexagonales]]).
+- Le clic souris passe par =local_to_map()= côté vue, puis la vue interroge la
+  grille.
+- Attention à l'ordre de =get_surrounding_cells()= (sens horaire), différent
+  de celui du module.
+
+*** Voir aussi
+- [[id:3e40d0c3-ebe0-4974-bcb8-6c46f32224a8][La logique ne dépend pas du visuel]]
+- [[id:14e73011-fec0-4ebf-bf00-0bad28f55f5f][HexGrid est la source de vérité]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/godot/catalogue/2d/tilemaplayer/coordonnees-hexagonales/coordonnees-hexagonales.cpt][coordonnees-hexagonales]]
+
+** Le coût de déplacement est un Callable
+:PROPERTIES:
+:ID:       4af80895-630f-4e95-b638-cf56bb91ecc9
+:END:
+✅ Zone atteignable et A* reçoivent une fonction de coût fournie par le jeu ;
+le module ne lit jamais les terrains.
+
+*Statut* : ✅ Adoptée par David le 2026-10-14 (tâches t-y5m et t-d59).
+
+*** Contexte
+Traverser de l'eau peu profonde coûte 2 à un fantassin, 1 à une unité volante,
+et c'est impossible pour un chariot. Le module ne peut pas connaître ces
+règles.
+
+*** Décision
+Les algorithmes qui dépendent du terrain reçoivent un =Callable= qui donne le
+coût d'entrée dans une case :
+
+#+begin_src gdscript
+# Illustration côté jeu ; les noms sont à choisir
+var zone := grille.zone_atteignable(depart, 6, func(coords: Vector2i) -> float:
+    var terrain: Terrain = grille.get_donnee(coords)
+    return terrain.cout_deplacement if terrain.franchissable else INF)
+#+end_src
+
+- =INF= (ou une valeur négative, à fixer) = case infranchissable.
+- Sans fonction fournie : coût 1 partout, ce qui donne la portée simple.
+
+*** Pourquoi
+- Le module ne connaît pas les terrains : il reste générique.
+- Une unité = une fonction de coût. Même grille, règles différentes.
+- Se teste facilement : une fonction de coût écrite dans le test suffit.
+
+*** Alternatives écartées
+- *Le module lit un champ =cout= dans la donnée* : impose une forme de donnée
+  au jeu.
+- *Grille de coûts séparée* : à recalculer pour chaque type d'unité.
+
+*** Voir aussi
+- [[id:cce6ca89-0476-461b-95e2-a1d68b716776][Les terrains sont des Resource du jeu]]
+- [[id:77a6d380-0d8f-4395-9de6-d63fe5fd25f6][Une donnée quelconque par case]]
+- [[file:/home/david/projets/6_documentation/documents_cpt/algorithmique/grille-hexagonale/algorithmes/deplacement.cpt][deplacement]]
